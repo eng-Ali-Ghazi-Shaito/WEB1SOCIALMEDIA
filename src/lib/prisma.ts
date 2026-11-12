@@ -51,3 +51,5 @@ export const prisma = globalForPrisma.prisma ?? createPrismaClient();
 if (env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
 }
+
+//added fake data.
