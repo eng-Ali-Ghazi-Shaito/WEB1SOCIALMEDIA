@@ -13,6 +13,8 @@ const seedUsers = [
   { username: "ali_test", email: "ali@test.com", fullName: "Ali Test", emailVerifiedAt: VERIFIED_AT },
   { username: "carl_test", email: "carl@test.com", fullName: "Carl Test", emailVerifiedAt: VERIFIED_AT },
   { username: "unverified_test", email: "unverified@test.com", fullName: "Unverified Test", emailVerifiedAt: null },
+  { username: "mohamad", email: "mohamad@test.com", fullName: "Mohamad fakih", emailVerifiedAt: null },
+
 ];
 
 async function main() {
