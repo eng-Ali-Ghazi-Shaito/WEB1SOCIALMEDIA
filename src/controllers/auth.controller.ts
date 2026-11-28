@@ -24,16 +24,20 @@ export class AuthController {
     //dependancy injection.
     // authenticationService is the instance from the AuthenticationService.
     //Low coupling: less dependent and makes software easier to maintain, test, and modify.
+    //it is not a smaller object it only says can only user login and logout when we write auth.login or auth.logout
     private readonly auth: Pick<AuthenticationService, "login" | "logout"> = authenticationService,
   ) {}
 
   login = async (req: NextRequest): Promise<NextResponse> => {
+    //
     const parsed = loginSchema.safeParse(await readJson(req));
     if (!parsed.success) {
       throw new BadRequestException("Invalid request body", toFieldErrors(parsed.error));
     }
+    //user is object including id , username , full name.
     const { accessToken, expiresIn, user } = await this.auth.login(parsed.data);
     const response = NextResponse.json({ user, expiresIn }, { status: 200 });
+    //function takes three parameters name of cookie , access token generated from service layer , rules for cookie such as httponly....
     response.cookies.set(ACCESS_TOKEN_COOKIE, accessToken, accessTokenCookieOptions());
     return response  
   };

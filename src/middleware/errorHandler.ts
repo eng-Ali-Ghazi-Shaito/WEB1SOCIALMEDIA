@@ -5,8 +5,13 @@ import { HttpException } from "@/util/exceptions/http/HttpException";
 import { logger } from "@/util/logger";
 
 export function withErrorHandler<Req extends NextRequest, Ctx>(
+
+
   handler: RouteHandler<Req, Ctx>,
 ): RouteHandler<Req, Ctx> {
+
+
+  
   return async (req, context) => {
     try {
       return await handler(req, context);

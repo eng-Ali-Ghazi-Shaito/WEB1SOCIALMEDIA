@@ -13,11 +13,13 @@ const SAFE_METHODS = new Set(["GET", "HEAD"]);
 export function requireSameOrigin<Req extends NextRequest, Ctx>(
   handler: RouteHandler<Req, Ctx>,
 ): RouteHandler<Req, Ctx> {
+  //call the requiresameorigin logic
   return async (req, context) => {
     const origin = req.headers.get("origin");
     if (!SAFE_METHODS.has(req.method) && origin !== null && origin !== APP_ORIGIN) {
       throw new ForbiddenException("Cross-site request blocked", "CSRF_BLOCKED");
     }
+    //call the controller
     return handler(req, context);
   };
 }

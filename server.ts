@@ -17,6 +17,7 @@ import { logger } from "./src/util/logger";
 import { createServer } from "http";
 //create nextjs application.
 import next from "next";
+import { attachSocketServer } from "./src/socket";
 
 const dev = env.NODE_ENV !== "production";
 const monitoring = startMonitoring();
@@ -46,12 +47,8 @@ const app = next({ dev, httpServer, port: env.PORT });
 //nextjs provide a function that nows how to handle incomping http requests like /dash /login 
 const handle = app.getRequestHandler();
 
-// SOCKET.IO: attach the Socket.io server to httpServer here, before it starts listening.
-
-
-
-
-
+// Socket.IO shares this long-lived HTTP server, so Next.js and realtime connections use one port.
+attachSocketServer(httpServer);
 
 
 //before recieving requests need to prepare its application
