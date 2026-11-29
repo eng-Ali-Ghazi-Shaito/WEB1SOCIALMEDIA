@@ -179,6 +179,44 @@ export class UserRepository {
     return this.db.conversation.findFirst({ where: { userAId, userBId }, select: { id: true } });
   }
 
+  async setFollow(
+    followerId: string,
+    followingId: string,
+    following: boolean,
+  ): Promise<boolean | null> {
+    try {
+      const target = await this.db.user.findFirst({
+        where: { id: followingId, emailVerifiedAt: { not: null } },
+        select: { id: true },
+      });
+      // Missing or unverified: the service turns this null into a 404.
+      if (!target) return null;
+
+      if (following) {
+        await this.db.$transaction([
+          // skipDuplicates: a double click leaves one row instead of raising a unique error.
+          this.db.follow.createMany({ data: { followerId, followingId }, skipDuplicates: true }),
+          this.db.notification.createMany({
+            data: { recipientId: followingId, actorId: followerId, type: "FOLLOW" },
+            skipDuplicates: true,
+          }),
+        ]);
+      } else {
+        await this.db.$transaction([
+          this.db.follow.deleteMany({ where: { followerId, followingId } }),
+          // Unfollowing removes the matching notification too (PRD section 10).
+          this.db.notification.deleteMany({
+            where: { recipientId: followingId, actorId: followerId, type: "FOLLOW" },
+          }),
+        ]);
+      }
+
+      return following;
+    } catch (error) {
+      throw toRepositoryError(error);
+    }
+  }
+
   private countUnreadNotifications(userId: string): Promise<number> {
     return this.db.notification.count({ where: { recipientId: userId, readAt: null } });
   }

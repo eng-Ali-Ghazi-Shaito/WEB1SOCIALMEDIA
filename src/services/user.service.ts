@@ -2,6 +2,8 @@ import { PROFILE_POSTS_PAGE_SIZE, USER_SEARCH_PAGE_SIZE } from "@/config/constan
 import { userRepository, type UserRepository } from "@/repositories/user.repository";
 import type {
   MyAccount,
+  FollowBody,
+  FollowResult,
   ProfileQuery,
   UserProfile,
   UserSearchQuery,
@@ -9,6 +11,7 @@ import type {
 } from "@/types/user.types";
 import { DatabaseConnectionException } from "@/util/exceptions/DatabaseConnectionException";
 import { AuthenticationFailedException } from "@/util/exceptions/http/AuthenticationException";
+import { HttpException } from "@/util/exceptions/http/HttpException";
 import { NotFoundException } from "@/util/exceptions/http/NotFoundException";
 import { ServiceUnavailableException } from "@/util/exceptions/http/ServiceUnavailableException";
 
@@ -16,7 +19,7 @@ export class UserService {
   constructor(
     private readonly users: Pick<
       UserRepository,
-      "findMe" | "searchUsers" | "findProfile"
+      "findMe" | "searchUsers" | "findProfile" | "setFollow"
     > = userRepository,
   ) {}
 
@@ -71,6 +74,23 @@ export class UserService {
           : null;
 
       return { ...profile, posts, nextCursor };
+    } catch (error) {
+      if (error instanceof DatabaseConnectionException) {
+        throw new ServiceUnavailableException("Database temporarily unavailable");
+      }
+      throw error;
+    }
+  }
+  async setFollow(targetId: string, viewerId: string, body: FollowBody): Promise<FollowResult> {
+    // BadRequestException carries a fixed code, and the PRD names this one.
+    if (targetId === viewerId) {
+      throw new HttpException(400, "CANNOT_FOLLOW_SELF", "You cannot follow yourself");
+    }
+
+    try {
+      const following = await this.users.setFollow(viewerId, targetId, body.following);
+      if (following === null) throw new NotFoundException("User not found");
+      return { following };
     } catch (error) {
       if (error instanceof DatabaseConnectionException) {
         throw new ServiceUnavailableException("Database temporarily unavailable");

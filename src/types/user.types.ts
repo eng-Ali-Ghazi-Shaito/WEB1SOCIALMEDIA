@@ -1,6 +1,7 @@
 import type { z } from "zod";
 
 import type {
+  followBodySchema,
   profileQuerySchema,
   userKeyParamsSchema,
   userSearchQuerySchema,
@@ -55,4 +56,10 @@ export interface UserProfile {
   conversationId: string | null;
   posts: ProfilePost[];
   nextCursor: string | null;
+}
+
+export type FollowBody = z.infer<typeof followBodySchema>;
+
+export interface FollowResult {
+  following: boolean;
 }

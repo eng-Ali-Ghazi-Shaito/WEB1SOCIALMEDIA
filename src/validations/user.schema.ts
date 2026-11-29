@@ -23,3 +23,12 @@ const profileCursorSchema = timestampCursorPartsSchema
 export const profileQuerySchema = z.strictObject({
   cursor: profileCursorSchema.optional(),
 });
+
+// #10 uses the id, not the username (PRD: PUT /api/users/:id/follow).
+export const followParamsSchema = z.strictObject({
+  userKey: z.guid(),
+});
+
+export const followBodySchema = z.strictObject({
+  following: z.boolean(),
+});
