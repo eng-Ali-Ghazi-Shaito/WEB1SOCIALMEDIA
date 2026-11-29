@@ -43,6 +43,7 @@ model User {
   posts                 Post[]
   likes                 Like[]
   postLikeRateLimit     PostLikeRateLimit?
+  followRateLimit       FollowRateLimit?
   conversationsAsUserA  Conversation[] @relation("ConversationUserA")
   conversationsAsUserB  Conversation[] @relation("ConversationUserB")
   sentMessages          Message[]
@@ -191,4 +192,16 @@ model Notification {
 
   @@index([recipientId, createdAt, id], map: "notifications_list")
   @@map("notifications")
+}
+
+// Rate limit for #10: at most 60 follow/unfollow changes per user per hour (PRD section 10).
+// A counter row is needed because unfollowing deletes the follow row, leaving nothing to count.
+model FollowRateLimit {
+  userId          String   @id @map("user_id") @db.Uuid
+  changeCount     Int      @default(0) @map("change_count")
+  windowStartedAt DateTime @default(now()) @map("window_started_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("follow_rate_limits")
 }
