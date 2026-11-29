@@ -48,6 +48,8 @@ export class UserRepository {
       throw toRepositoryError(error);
     }
   }
+
+
   async findMe(userId: string): Promise<MyAccountRow | null> {
     try {
       const user = await this.db.user.findUnique({ where: { id: userId }, select: myAccountSelect });
@@ -76,7 +78,6 @@ export class UserRepository {
         }),
         this.db.user.findMany({
           where: {
-            // El 7isebet el mesh verified ma mawjude lal gher (PRD 2esem 5.1).
             emailVerifiedAt: { not: null },
             username: { not: q },
             OR: [

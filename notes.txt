@@ -1,0 +1,54 @@
+SOCKET.IO NOTES: EMIT, BROADCAST, ROOMS, AND SOCKETS
+
+1. EVENT
+
+An event is a named message sent between the client and server.
+
+Example event name:
+message:new
+
+It means: “A new message is available.” The event can also carry data, such as the message text, sender, and time.
+
+
+2. EMIT
+
+To emit means to send an event.
+
+io.to("user:maya-22").emit("message:new", message);
+
+- io is the Socket.IO server.
+- .to("user:maya-22") targets the room named user:maya-22.
+- .emit("message:new", message) sends the event name and its data.
+
+
+3. ROOM
+
+A room is a named group of connected sockets.
+
+For example, Maya’s laptop and phone can both join the room:
+
+user:maya-22
+
+When the server emits an event to that room, it reaches Maya’s connected devices.
+
+
+4. BROADCAST
+
+Broadcasting means sending an event to multiple connected clients. It does not always mean sending it to everyone. The server can target specific rooms, such as the sender’s and recipient’s rooms.
+
+For example, when Ali sends Maya a message, the server can notify Maya’s devices and Ali’s other devices.
+
+
+5. SOCKET
+
+A Socket.IO socket represents one client’s active connection to the server.
+
+Ali’s laptop browser -- socket A --\
+                                    +-- server
+Ali’s phone app ----- socket B ----/
+
+Ali has two sockets because he has two connected devices. Both sockets can join the same room:
+
+user:ali-11
+
+A socket lets that client send events to the server and receive events from it. A room groups sockets so the server can send an event to several of them together.

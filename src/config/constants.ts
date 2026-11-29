@@ -1,8 +1,14 @@
 // Matches users.email VARCHAR(254): nothing stored is longer, so longer input can never match.
 export const IDENTIFIER_MAX_LENGTH = 254;
+export const USERNAME_MAX_LENGTH = 30;
+export const FULL_NAME_MAX_LENGTH = 30;
 
 // Bounds the untrusted input handed to Argon2.
 export const PASSWORD_MAX_LENGTH = 128;
+export const VERIFICATION_CODE_LENGTH = 6;
+export const VERIFICATION_CODE_MAX_ATTEMPTS = 5;
+export const VERIFICATION_CODE_TTL_MINUTES = 10;
+export const VERIFICATION_CODE_RESEND_COOLDOWN_SECONDS = 60;
 
 export const FEED_PAGE_SIZE = 10;
 export const CONVERSATION_PAGE_SIZE = 20;

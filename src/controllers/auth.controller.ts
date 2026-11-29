@@ -7,7 +7,12 @@ import {
 } from "@/services/Authentication.service";
 import type { AuthRequest } from "@/types/auth.types";
 import { BadRequestException } from "@/util/exceptions/http/BadRequestException";
-import { loginSchema } from "@/validations/auth.schema";
+import {
+  loginSchema,
+  resendCodeSchema,
+  signupSchema,
+  verifyEmailSchema,
+} from "@/validations/auth.schema";
 import { toFieldErrors } from "@/validations/common";
 
 async function readJson(req: NextRequest): Promise<unknown> {
@@ -25,8 +30,41 @@ export class AuthController {
     // authenticationService is the instance from the AuthenticationService.
     //Low coupling: less dependent and makes software easier to maintain, test, and modify.
     //it is not a smaller object it only says can only user login and logout when we write auth.login or auth.logout
-    private readonly auth: Pick<AuthenticationService, "login" | "logout"> = authenticationService,
+    private readonly auth: Pick<
+      AuthenticationService,
+      "login" | "signup" | "verifyEmail" | "resendVerificationCode" | "logout"
+    > = authenticationService,
   ) {}
+
+  signup = async (req: NextRequest): Promise<NextResponse> => {
+    const parsed = signupSchema.safeParse(await readJson(req));
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid request body", toFieldErrors(parsed.error));
+    }
+    const result = await this.auth.signup(parsed.data);
+    const response = NextResponse.json(result, { status: 202 });
+    return response;
+  };
+
+  verifyEmail = async (req: NextRequest): Promise<NextResponse> => {
+    const parsed = verifyEmailSchema.safeParse(await readJson(req));
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid request body", toFieldErrors(parsed.error));
+    }
+    const { accessToken, expiresIn, user } = await this.auth.verifyEmail(parsed.data);
+    const response = NextResponse.json({ user, expiresIn }, { status: 200 });
+    response.cookies.set(ACCESS_TOKEN_COOKIE, accessToken, accessTokenCookieOptions());
+    return response;
+  };
+
+  resendVerificationCode = async (req: NextRequest): Promise<NextResponse> => {
+    const parsed = resendCodeSchema.safeParse(await readJson(req));
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid request body", toFieldErrors(parsed.error));
+    }
+    const result = await this.auth.resendVerificationCode(parsed.data);
+    return NextResponse.json(result, { status: 202 });
+  };
 
   login = async (req: NextRequest): Promise<NextResponse> => {
     //

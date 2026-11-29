@@ -2,7 +2,7 @@
 
 Project web1_socialmedia {
   database_type: 'PostgreSQL'
-  Note: 'V1: 18 REST APIs + 7 WebSocket events. All timestamps are UTC (timestamptz).'
+  Note: 'V1: 19 REST APIs + 7 WebSocket events. All timestamps are UTC (timestamptz).'
 }
 
 Enum code_purpose {
@@ -24,6 +24,7 @@ Table users {
   avatar_url text [note: 'null = default avatar; set in V2']
   password_hash text [not null, note: 'Argon2id, never returned']
   email_verified_at timestamptz [note: 'null = unverified, cannot log in']
+  verification_code_sent_at timestamptz [note: 'last verification-code issuance; enforces a 60-second resend cooldown']
   last_seen_at timestamptz
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
