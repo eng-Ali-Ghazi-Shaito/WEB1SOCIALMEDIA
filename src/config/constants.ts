@@ -20,5 +20,7 @@ export const POST_LIKE_WINDOW_MINUTES = 60;
 export const SEARCH_QUERY_MAX_LENGTH = 30;
 export const USER_SEARCH_PAGE_SIZE = 20;
 
-export const USERNAME_MAX_LENGTH = 30;
 export const PROFILE_POSTS_PAGE_SIZE = 12;
+
+export const FOLLOW_CHANGE_LIMIT = 60;
+export const FOLLOW_WINDOW_MINUTES = 60;

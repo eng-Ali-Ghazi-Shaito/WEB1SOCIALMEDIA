@@ -1,4 +1,9 @@
-import { PROFILE_POSTS_PAGE_SIZE, USER_SEARCH_PAGE_SIZE } from "@/config/constants";
+import {
+  FOLLOW_CHANGE_LIMIT,
+  FOLLOW_WINDOW_MINUTES,
+  PROFILE_POSTS_PAGE_SIZE,
+  USER_SEARCH_PAGE_SIZE,
+} from "@/config/constants";
 import { userRepository, type UserRepository } from "@/repositories/user.repository";
 import type {
   MyAccount,
@@ -14,6 +19,7 @@ import { AuthenticationFailedException } from "@/util/exceptions/http/Authentica
 import { HttpException } from "@/util/exceptions/http/HttpException";
 import { NotFoundException } from "@/util/exceptions/http/NotFoundException";
 import { ServiceUnavailableException } from "@/util/exceptions/http/ServiceUnavailableException";
+import { TooManyRequestsException } from "@/util/exceptions/http/TooManyRequestsException";
 
 export class UserService {
   constructor(
@@ -88,9 +94,20 @@ export class UserService {
     }
 
     try {
-      const following = await this.users.setFollow(viewerId, targetId, body.following);
-      if (following === null) throw new NotFoundException("User not found");
-      return { following };
+      const outcome = await this.users.setFollow(
+        viewerId,
+        targetId,
+        body.following,
+        FOLLOW_CHANGE_LIMIT,
+        FOLLOW_WINDOW_MINUTES,
+      );
+      if (outcome === "not-found") throw new NotFoundException("User not found");
+      if (outcome === "rate-limited") {
+        throw new TooManyRequestsException(
+          `You can change follows up to ${FOLLOW_CHANGE_LIMIT} times per hour`,
+        );
+      }
+      return { following: body.following };
     } catch (error) {
       if (error instanceof DatabaseConnectionException) {
         throw new ServiceUnavailableException("Database temporarily unavailable");

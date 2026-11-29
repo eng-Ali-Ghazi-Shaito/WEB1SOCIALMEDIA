@@ -1,4 +1,4 @@
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { toRepositoryError } from "@/util/exceptions/toRepositoryError";
 import type { UserSearchResult } from "@/types/user.types";
@@ -52,6 +52,11 @@ export type MyAccountRow = Prisma.UserGetPayload<{ select: typeof myAccountSelec
 };
 
 export type UserCredentials = Prisma.UserGetPayload<{ select: typeof credentialsSelect }>;
+
+export type FollowOutcome = "ok" | "not-found" | "rate-limited";
+
+// Internal signal: thrown inside the transaction so the write rolls back, never leaves this file.
+class RateLimitReached extends Error {}
 
 export class UserRepository {
   constructor(private readonly db = prisma) {}
@@ -183,38 +188,66 @@ export class UserRepository {
     followerId: string,
     followingId: string,
     following: boolean,
-  ): Promise<boolean | null> {
+    limit: number,
+    windowMinutes: number,
+  ): Promise<FollowOutcome> {
     try {
-      const target = await this.db.user.findFirst({
-        where: { id: followingId, emailVerifiedAt: { not: null } },
-        select: { id: true },
-      });
-      // Missing or unverified: the service turns this null into a 404.
-      if (!target) return null;
+      return await this.db.$transaction(async (tx) => {
+        const target = await tx.user.findFirst({
+          where: { id: followingId, emailVerifiedAt: { not: null } },
+          select: { id: true },
+        });
+        // Missing or unverified: the service turns this into a 404.
+        if (!target) return "not-found";
 
-      if (following) {
-        await this.db.$transaction([
-          // skipDuplicates: a double click leaves one row instead of raising a unique error.
-          this.db.follow.createMany({ data: { followerId, followingId }, skipDuplicates: true }),
-          this.db.notification.createMany({
-            data: { recipientId: followingId, actorId: followerId, type: "FOLLOW" },
-            skipDuplicates: true,
-          }),
-        ]);
-      } else {
-        await this.db.$transaction([
-          this.db.follow.deleteMany({ where: { followerId, followingId } }),
+        // skipDuplicates: a double click leaves one row instead of raising a unique error.
+        const changed = following
+          ? (await tx.follow.createMany({ data: { followerId, followingId }, skipDuplicates: true }))
+              .count === 1
+          : (await tx.follow.deleteMany({ where: { followerId, followingId } })).count === 1;
+
+        // Repeating the same request changes nothing, so it spends no quota.
+        if (!changed) return "ok";
+
+        // Thrown, not returned: the throw rolls the follow row back with it.
+        if (!(await this.recordChange(tx, followerId, limit, windowMinutes))) {
+          throw new RateLimitReached();
+        }
+
+        const notification = { recipientId: followingId, actorId: followerId, type: "FOLLOW" } as const;
+        if (following) {
+          await tx.notification.createMany({ data: notification, skipDuplicates: true });
+        } else {
           // Unfollowing removes the matching notification too (PRD section 10).
-          this.db.notification.deleteMany({
-            where: { recipientId: followingId, actorId: followerId, type: "FOLLOW" },
-          }),
-        ]);
-      }
+          await tx.notification.deleteMany({ where: notification });
+        }
 
-      return following;
+        return "ok";
+      });
     } catch (error) {
+      if (error instanceof RateLimitReached) return "rate-limited";
       throw toRepositoryError(error);
     }
+  }
+
+  // One atomic statement: the condition lives in WHERE, so two requests at the same instant
+  // cannot both pass the limit. 0 rows affected means the quota is spent.
+  private async recordChange(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    limit: number,
+    windowMinutes: number,
+  ): Promise<boolean> {
+    const expired = Prisma.sql`quota.window_started_at <= clock_timestamp() - (${windowMinutes}::integer * INTERVAL '1 minute')`;
+    const affected = await tx.$executeRaw`
+      INSERT INTO follow_rate_limits AS quota (user_id, change_count, window_started_at)
+      VALUES (${userId}::uuid, 1, clock_timestamp())
+      ON CONFLICT (user_id) DO UPDATE
+      SET change_count = CASE WHEN ${expired} THEN 1 ELSE quota.change_count + 1 END,
+          window_started_at = CASE WHEN ${expired} THEN clock_timestamp() ELSE quota.window_started_at END
+      WHERE quota.change_count < ${limit}::integer OR ${expired}
+    `;
+    return affected === 1;
   }
 
   private countUnreadNotifications(userId: string): Promise<number> {
