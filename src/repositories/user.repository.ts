@@ -29,6 +29,23 @@ const userSearchSelect = {
   avatarUrl: true,
 } satisfies Prisma.UserSelect;
 
+const profileSelect = {
+  id: true,
+  username: true,
+  fullName: true,
+  bio: true,
+  avatarUrl: true,
+} satisfies Prisma.UserSelect;
+
+export type ProfileRow = Prisma.UserGetPayload<{ select: typeof profileSelect }> & {
+  postCount: number;
+  followerCount: number;
+  followingCount: number;
+  isFollowing: boolean | null;
+  conversationId: string | null;
+  posts: { id: string; imageUrl: string; createdAt: Date }[];
+};
+
 export type MyAccountRow = Prisma.UserGetPayload<{ select: typeof myAccountSelect }> & {
   unreadNotifications: number;
   unreadConversations: number;
@@ -94,6 +111,71 @@ export class UserRepository {
     } catch (error) {
       throw toRepositoryError(error);
     }
+  }
+
+  async findProfile(
+    username: string,
+    viewerId: string,
+    cursor: { createdAt: Date; id: string } | undefined,
+    take: number,
+  ): Promise<ProfileRow | null> {
+    try {
+      const user = await this.db.user.findFirst({
+        where: { username, emailVerifiedAt: { not: null } },
+        select: profileSelect,
+      });
+      // Missing or unverified: the service turns this null into a 404.
+      if (!user) return null;
+
+      const isMe = user.id === viewerId;
+
+      const [postCount, followerCount, followingCount, followRows, conversation, posts] =
+        await Promise.all([
+          this.db.post.count({ where: { authorId: user.id } }),
+          this.db.follow.count({ where: { followingId: user.id } }),
+          this.db.follow.count({ where: { followerId: user.id } }),
+          // On my own profile these have no meaning, so the database is never asked.
+          isMe ? 0 : this.db.follow.count({
+            where: { followerId: viewerId, followingId: user.id },
+          }),
+          isMe ? null : this.findConversationWith(viewerId, user.id),
+          this.db.post.findMany({
+            where: {
+              authorId: user.id,
+              // Keyset page: posts older than the cursor; id breaks a timestamp tie.
+              ...(cursor
+                ? {
+                    OR: [
+                      { createdAt: { lt: cursor.createdAt } },
+                      { createdAt: cursor.createdAt, id: { lt: cursor.id } },
+                    ],
+                  }
+                : {}),
+            },
+            select: { id: true, imageUrl: true, createdAt: true },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            take,
+          }),
+        ]);
+
+      return {
+        ...user,
+        postCount,
+        followerCount,
+        followingCount,
+        isFollowing: isMe ? null : followRows > 0,
+        conversationId: conversation?.id ?? null,
+        posts,
+      };
+    } catch (error) {
+      throw toRepositoryError(error);
+    }
+  }
+
+  // A pair is stored with user_a_id < user_b_id, so the two ids are ordered before the lookup.
+  private findConversationWith(viewerId: string, otherId: string) {
+    const [userAId, userBId] = [viewerId.toLowerCase(), otherId.toLowerCase()].sort();
+    return this.db.conversation.findFirst({ where: { userAId, userBId }, select: { id: true } });
   }
 
   private countUnreadNotifications(userId: string): Promise<number> {

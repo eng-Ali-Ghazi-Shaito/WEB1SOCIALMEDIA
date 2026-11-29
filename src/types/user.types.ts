@@ -1,3 +1,11 @@
+import type { z } from "zod";
+
+import type {
+  profileQuerySchema,
+  userKeyParamsSchema,
+  userSearchQuerySchema,
+} from "@/validations/user.schema";
+
 // The body of API #7. The email is returned here and nowhere else (NFR-05).
 export interface MyAccount {
   id: string;
@@ -11,9 +19,6 @@ export interface MyAccount {
   unreadConversations: number;
 }
 
-import type { z } from "zod";
-
-import type { userSearchQuerySchema } from "@/validations/user.schema";
 
 // El input ba3d ma Zod yfa7so w ynaddfo.
 export type UserSearchQuery = z.infer<typeof userSearchQuerySchema>;
@@ -24,4 +29,30 @@ export interface UserSearchResult {
   username: string;
   fullName: string;
   avatarUrl: string | null;
+}
+
+export type UserKeyParams = z.infer<typeof userKeyParamsSchema>;
+export type ProfileQuery = z.infer<typeof profileQuerySchema>;
+
+// Post wa7ad bel shabake. Bas el sura — el caption byotla3 bi safhet el post.
+export interface ProfilePost {
+  id: string;
+  imageUrl: string;
+  createdAt: string;
+}
+
+export interface UserProfile {
+  id: string;
+  username: string;
+  fullName: string;
+  bio: string | null;
+  avatarUrl: string | null;
+  postCount: number;
+  followerCount: number;
+  followingCount: number;
+  // null 3a profile-i ana: ma fiye etba3 7ale wala e7ke ma3 7ale.
+  isFollowing: boolean | null;
+  conversationId: string | null;
+  posts: ProfilePost[];
+  nextCursor: string | null;
 }

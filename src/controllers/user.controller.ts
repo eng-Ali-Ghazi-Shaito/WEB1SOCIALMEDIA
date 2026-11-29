@@ -4,11 +4,18 @@ import { z } from "zod";
 import { userService, type UserService } from "@/services/user.service";
 import type { AuthRequest } from "@/types/auth.types";
 import { BadRequestException } from "@/util/exceptions/http/BadRequestException";
-import { userSearchQuerySchema } from "@/validations/user.schema";
+import {
+  profileQuerySchema,
+  userKeyParamsSchema,
+  userSearchQuerySchema,
+} from "@/validations/user.schema";
 
 export class UserController {
   constructor(
-    private readonly users: Pick<UserService, "getMe" | "searchUsers"> = userService,
+    private readonly users: Pick<
+      UserService,
+      "getMe" | "searchUsers" | "getProfile"
+    > = userService,
   ) {}
 
   // No Zod schema: #7 reads nothing from the URL or the body. The user comes from the session only.
@@ -32,6 +39,29 @@ export class UserController {
 
     const users = await this.users.searchUsers(parsed.data);
     return NextResponse.json({ users }, { headers: { "Cache-Control": "private, no-store" } });
+  };
+  getProfile = async (
+    req: AuthRequest,
+    context: { params: Promise<{ userKey: string }> },
+  ): Promise<NextResponse> => {
+    // Next.js 16: route params are a promise.
+    const params = userKeyParamsSchema.safeParse(await context.params);
+    if (!params.success) {
+      throw new BadRequestException("Invalid username", z.flattenError(params.error).fieldErrors);
+    }
+
+    const { searchParams } = req.nextUrl;
+    if (searchParams.getAll("cursor").length > 1) {
+      throw new BadRequestException("Invalid profile query", { cursor: ["Supply only one cursor"] });
+    }
+
+    const query = profileQuerySchema.safeParse(Object.fromEntries(searchParams));
+    if (!query.success) {
+      throw new BadRequestException("Invalid profile query", z.flattenError(query.error).fieldErrors);
+    }
+
+    const profile = await this.users.getProfile(params.data.userKey, req.userId, query.data);
+    return NextResponse.json(profile, { headers: { "Cache-Control": "private, no-store" } });
   };
 }
 

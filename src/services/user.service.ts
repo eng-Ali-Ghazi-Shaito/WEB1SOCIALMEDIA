@@ -1,13 +1,23 @@
-import { USER_SEARCH_PAGE_SIZE } from "@/config/constants";
+import { PROFILE_POSTS_PAGE_SIZE, USER_SEARCH_PAGE_SIZE } from "@/config/constants";
 import { userRepository, type UserRepository } from "@/repositories/user.repository";
-import type { MyAccount, UserSearchQuery, UserSearchResult } from "@/types/user.types";
+import type {
+  MyAccount,
+  ProfileQuery,
+  UserProfile,
+  UserSearchQuery,
+  UserSearchResult,
+} from "@/types/user.types";
 import { DatabaseConnectionException } from "@/util/exceptions/DatabaseConnectionException";
 import { AuthenticationFailedException } from "@/util/exceptions/http/AuthenticationException";
+import { NotFoundException } from "@/util/exceptions/http/NotFoundException";
 import { ServiceUnavailableException } from "@/util/exceptions/http/ServiceUnavailableException";
 
 export class UserService {
   constructor(
-    private readonly users: Pick<UserRepository, "findMe" | "searchUsers"> = userRepository,
+    private readonly users: Pick<
+      UserRepository,
+      "findMe" | "searchUsers" | "findProfile"
+    > = userRepository,
   ) {}
 
   async getMe(userId: string): Promise<MyAccount> {
@@ -29,6 +39,38 @@ export class UserService {
     try {
       // The page size lives here, not in the repository: how many rows to show is a product rule.
       return await this.users.searchUsers(query.q, USER_SEARCH_PAGE_SIZE);
+    } catch (error) {
+      if (error instanceof DatabaseConnectionException) {
+        throw new ServiceUnavailableException("Database temporarily unavailable");
+      }
+      throw error;
+    }
+  }
+  async getProfile(username: string, viewerId: string, query: ProfileQuery): Promise<UserProfile> {
+    try {
+      // One post over the page size: if it came back, there is another page.
+      const profile = await this.users.findProfile(
+        username,
+        viewerId,
+        query.cursor,
+        PROFILE_POSTS_PAGE_SIZE + 1,
+      );
+      if (!profile) throw new NotFoundException("User not found");
+
+      const page = profile.posts.slice(0, PROFILE_POSTS_PAGE_SIZE);
+      const posts = page.map(({ createdAt, ...post }) => ({
+        ...post,
+        createdAt: createdAt.toISOString(),
+      }));
+
+      // The cursor carries both sort values, so a deleted boundary post cannot skip a page.
+      const last = posts.at(-1);
+      const nextCursor =
+        profile.posts.length > PROFILE_POSTS_PAGE_SIZE && last
+          ? `${last.createdAt}_${last.id}`
+          : null;
+
+      return { ...profile, posts, nextCursor };
     } catch (error) {
       if (error instanceof DatabaseConnectionException) {
         throw new ServiceUnavailableException("Database temporarily unavailable");
