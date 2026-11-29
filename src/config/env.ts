@@ -17,6 +17,10 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(JWT_SECRET_MIN_LENGTH),
   JWT_EXPIRES_IN: z.string().regex(/^[1-9]\d*[smhd]$/, 'Must be a positive whole number plus s, m, h or d, like "15m" or "1h"').default("1h"),
   CODE_HMAC_SECRET: z.string().min(CODE_HMAC_SECRET_MIN_LENGTH),
+  // Optional during local setup; signup checks both before writing an account.
+  RESEND_API_KEY: z.string().trim().min(1).optional(),
+  // Resend accepts either a plain sender address or a display name with an address.
+  RESEND_FROM_EMAIL: z.string().trim().min(1).optional(),
   CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
   CLOUDINARY_API_KEY: z.string().min(1).optional(),
   CLOUDINARY_API_SECRET: z.string().min(1).optional(),

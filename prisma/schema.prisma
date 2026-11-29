@@ -30,6 +30,8 @@ model User {
   avatarUrl       String?   @map("avatar_url") @db.Text
   passwordHash    String    @map("password_hash") @db.Text
   emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  // A database timestamp gates resends even when multiple app instances receive requests.
+  verificationCodeSentAt DateTime? @map("verification_code_sent_at") @db.Timestamptz(3)
   lastSeenAt      DateTime? @map("last_seen_at") @db.Timestamptz(3)
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
