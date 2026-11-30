@@ -24,3 +24,7 @@ export const PROFILE_POSTS_PAGE_SIZE = 12;
 
 export const FOLLOW_CHANGE_LIMIT = 60;
 export const FOLLOW_WINDOW_MINUTES = 60;
+
+// Matches posts.caption VARCHAR(2200) and the 5 MB upload cap in the PRD.
+export const CAPTION_MAX_LENGTH = 2200;
+export const POST_IMAGE_MAX_BYTES = 5 * 1024 * 1024;

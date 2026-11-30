@@ -5,11 +5,41 @@ import { RecordNotFoundException } from "@/util/exceptions/repositoryExceptions"
 import { toRepositoryError } from "@/util/exceptions/toRepositoryError";
 
 type PostDatabase = {
-  post: Pick<PrismaClient["post"], "findUnique" | "delete">;
+  post: Pick<PrismaClient["post"], "findUnique" | "delete" | "create">;
+};
+
+export type CreatedPostRow = {
+  id: string;
+  imageUrl: string;
+  caption: string | null;
+  createdAt: Date;
+  author: { id: string; username: string; fullName: string; avatarUrl: string | null };
 };
 
 export class PostRepository {
   constructor(private readonly db: PostDatabase = prisma) {}
+
+  async createPost(
+    authorId: string,
+    imageUrl: string,
+    imageKey: string,
+    caption: string | null,
+  ): Promise<CreatedPostRow> {
+    try {
+      return await this.db.post.create({
+        data: { authorId, imageUrl, imageKey, caption },
+        select: {
+          id: true,
+          imageUrl: true,
+          caption: true,
+          createdAt: true,
+          author: { select: { id: true, username: true, fullName: true, avatarUrl: true } },
+        },
+      });
+    } catch (error) {
+      throw toRepositoryError(error);
+    }
+  }
 
   async findDeletionTarget(id: string): Promise<PostDeletionTarget | null> {
     try {

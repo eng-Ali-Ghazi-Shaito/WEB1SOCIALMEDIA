@@ -1,44 +1,62 @@
 import { describe, expect, it, vi } from "vitest";
-import { ImageStorageService } from "./image-storage.service";
+import { ImageStorageService, type ImageBucket } from "./image-storage.service";
 
-const credentials = {
-  CLOUDINARY_CLOUD_NAME: "test-cloud",
-  CLOUDINARY_API_KEY: "test-key",
-  CLOUDINARY_API_SECRET: "test-secret",
+const config = {
+  SUPABASE_URL: "https://test.supabase.co",
+  SUPABASE_SECRET_KEY: "test-secret",
+  SUPABASE_BUCKET: "posts",
 };
 
+function fakeBucket(overrides: Partial<ImageBucket> = {}): ImageBucket {
+  return {
+    upload: vi.fn().mockResolvedValue({ error: null }),
+    remove: vi.fn().mockResolvedValue({ error: null }),
+    getPublicUrl: vi.fn().mockReturnValue({
+      data: { publicUrl: "https://test.supabase.co/storage/v1/object/public/posts/key.jpg" },
+    }),
+    ...overrides,
+  };
+}
+
 describe("ImageStorageService", () => {
-  it("uses the stored public ID and invalidates cached image copies", async () => {
-    const destroy = vi.fn().mockResolvedValue({ result: "ok" });
-    await new ImageStorageService(credentials, { destroy }).deleteImage("posts/image-key");
-    expect(destroy).toHaveBeenCalledWith("posts/image-key", expect.objectContaining({
-      cloud_name: "test-cloud",
-      api_key: "test-key",
-      api_secret: "test-secret",
-      resource_type: "image",
-      type: "upload",
-      invalidate: true,
-      timeout: 10_000,
-    }));
-  });
+  it("uploads the bytes and returns the public URL", async () => {
+    const bucket = fakeBucket();
+    const bytes = new Uint8Array([1, 2, 3]);
 
-  it("accepts an image that has already been removed", async () => {
-    const destroy = vi.fn().mockResolvedValue({ result: "not found" });
-    await expect(new ImageStorageService(credentials, { destroy }).deleteImage("gone")).resolves.toBeUndefined();
-  });
-
-  it("reports missing configuration without making an unauthenticated request", async () => {
-    const destroy = vi.fn();
-    await expect(new ImageStorageService({}, { destroy }).deleteImage("image")).rejects.toThrow(
-      "Cloudinary credentials are not configured",
+    const stored = await new ImageStorageService(config, bucket).uploadImage(
+      "user/key.jpg",
+      bytes,
+      "image/jpeg",
     );
-    expect(destroy).not.toHaveBeenCalled();
+
+    expect(bucket.upload).toHaveBeenCalledWith("user/key.jpg", bytes, {
+      contentType: "image/jpeg",
+      upsert: false,
+    });
+    expect(stored).toEqual({
+      imageKey: "user/key.jpg",
+      imageUrl: "https://test.supabase.co/storage/v1/object/public/posts/key.jpg",
+    });
   });
 
-  it.each([{ result: "error" }, {}, undefined])("rejects an unconfirmed provider response (%j)", async (result) => {
-    const destroy = vi.fn().mockResolvedValue(result);
-    await expect(new ImageStorageService(credentials, { destroy }).deleteImage("image")).rejects.toThrow(
-      "Cloudinary did not confirm image deletion",
+  it("fails when the upload is rejected", async () => {
+    const bucket = fakeBucket({ upload: vi.fn().mockResolvedValue({ error: { message: "nope" } }) });
+
+    await expect(
+      new ImageStorageService(config, bucket).uploadImage("k", new Uint8Array([1]), "image/png"),
+    ).rejects.toThrow("Image upload failed: nope");
+  });
+
+  it("deletes by the stored key", async () => {
+    const bucket = fakeBucket();
+    await new ImageStorageService(config, bucket).deleteImage("user/key.jpg");
+    expect(bucket.remove).toHaveBeenCalledWith(["user/key.jpg"]);
+  });
+
+  it("fails when storage is not configured", async () => {
+    const empty = { SUPABASE_URL: undefined, SUPABASE_SECRET_KEY: undefined, SUPABASE_BUCKET: undefined };
+    await expect(new ImageStorageService(empty).deleteImage("k")).rejects.toThrow(
+      "Supabase storage is not configured",
     );
   });
 });

@@ -21,6 +21,11 @@ const envSchema = z.object({
   RESEND_API_KEY: z.string().trim().min(1).optional(),
   // Resend accepts either a plain sender address or a display name with an address.
   RESEND_FROM_EMAIL: z.string().trim().min(1).optional(),
+  // Image storage: Supabase, because Cloudinary does not serve Lebanon.
+  // Optional during local setup; creating a post checks all three before uploading.
+  SUPABASE_URL: z.url().optional(),
+  SUPABASE_SECRET_KEY: z.string().trim().min(1).optional(),
+  SUPABASE_BUCKET: z.string().trim().min(1).optional(),
   CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
   CLOUDINARY_API_KEY: z.string().min(1).optional(),
   CLOUDINARY_API_SECRET: z.string().min(1).optional(),

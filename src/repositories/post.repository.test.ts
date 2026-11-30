@@ -6,7 +6,7 @@ import { RecordNotFoundException } from "@/util/exceptions/repositoryExceptions"
 import { PostRepository } from "./post.repository";
 
 function createRepository() {
-  const post = { findUnique: vi.fn(), delete: vi.fn() };
+  const post = { findUnique: vi.fn(), delete: vi.fn(), create: vi.fn() };
   return { post, repository: new PostRepository({ post }) };
 }
 
