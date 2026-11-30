@@ -44,6 +44,7 @@ model User {
   likes                 Like[]
   postLikeRateLimit     PostLikeRateLimit?
   followRateLimit       FollowRateLimit?
+  postRateLimit         PostRateLimit?
   conversationsAsUserA  Conversation[] @relation("ConversationUserA")
   conversationsAsUserB  Conversation[] @relation("ConversationUserB")
   sentMessages          Message[]
@@ -204,4 +205,15 @@ model FollowRateLimit {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("follow_rate_limits")
+}
+
+// Rate limit for #11: at most 20 posts per user per hour (PRD section 10).
+model PostRateLimit {
+  userId          String   @id @map("user_id") @db.Uuid
+  createdCount    Int      @default(0) @map("created_count")
+  windowStartedAt DateTime @default(now()) @map("window_started_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("post_rate_limits")
 }

@@ -7,7 +7,11 @@ import { PostRepository } from "./post.repository";
 
 function createRepository() {
   const post = { findUnique: vi.fn(), delete: vi.fn(), create: vi.fn() };
-  return { post, repository: new PostRepository({ post }) };
+  // The fake transaction hands the same fake tables straight to the callback.
+  const $transaction = vi.fn(async (work: (tx: never) => unknown) =>
+    work({ post, $executeRaw: vi.fn().mockResolvedValue(1) } as never),
+  );
+  return { post, repository: new PostRepository({ post, $transaction } as never) };
 }
 
 describe("PostRepository", () => {

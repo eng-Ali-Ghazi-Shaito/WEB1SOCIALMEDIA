@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 
-import { POST_IMAGE_MAX_BYTES } from "@/config/constants";
+import {
+  POST_CREATE_LIMIT,
+  POST_IMAGE_MAX_BYTES,
+  POST_WINDOW_MINUTES,
+} from "@/config/constants";
 import { postRepository, type PostRepository } from "@/repositories/post.repository";
 import type {
   CreatedPost,
@@ -13,6 +17,7 @@ import { ForbiddenException } from "@/util/exceptions/http/ForbiddenException";
 import { HttpException } from "@/util/exceptions/http/HttpException";
 import { NotFoundException } from "@/util/exceptions/http/NotFoundException";
 import { ServiceUnavailableException } from "@/util/exceptions/http/ServiceUnavailableException";
+import { TooManyRequestsException } from "@/util/exceptions/http/TooManyRequestsException";
 import { RecordNotFoundException } from "@/util/exceptions/repositoryExceptions";
 import { logger } from "@/util/logger";
 import { imageStorageService, type ImageStorageService } from "./image-storage.service";
@@ -102,7 +107,13 @@ export class PostService {
         stored.imageUrl,
         stored.imageKey,
         caption && caption.length > 0 ? caption : null,
+        POST_CREATE_LIMIT,
+        POST_WINDOW_MINUTES,
       );
+      // Thrown inside the try, so the catch below removes the image that was just stored.
+      if (post === "rate-limited") {
+        throw new TooManyRequestsException(`You can create up to ${POST_CREATE_LIMIT} posts per hour`);
+      }
       return { ...post, createdAt: post.createdAt.toISOString() };
     } catch (error) {
       // The file landed but the row did not: remove it, or the bucket keeps an orphan.

@@ -1,7 +1,12 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CAPTION_MAX_LENGTH, POST_IMAGE_MAX_BYTES } from "@/config/constants";
+import {
+  CAPTION_MAX_LENGTH,
+  POST_CREATE_LIMIT,
+  POST_IMAGE_MAX_BYTES,
+  POST_WINDOW_MINUTES,
+} from "@/config/constants";
 import { ACCESS_TOKEN_COOKIE } from "@/config/cookie.config";
 import { postRepository } from "@/repositories/post.repository";
 import { authenticationService } from "@/services/Authentication.service";
@@ -74,13 +79,15 @@ describe("POST /api/posts", () => {
     expect(await response.json()).toEqual({ ...ROW, createdAt: CREATED_AT.toISOString() });
     expect(imageStorageService.uploadImage).toHaveBeenCalledOnce();
     expect(postRepository.createPost).toHaveBeenCalledWith(
-      AUTHOR_ID, IMAGE_URL, "key.jpg", "hello",
+      AUTHOR_ID, IMAGE_URL, "key.jpg", "hello", POST_CREATE_LIMIT, POST_WINDOW_MINUTES,
     );
   });
 
   it("stores a whitespace-only caption as null", async () => {
     await invoke({ caption: "   " });
-    expect(postRepository.createPost).toHaveBeenCalledWith(AUTHOR_ID, IMAGE_URL, "key.jpg", null);
+    expect(postRepository.createPost).toHaveBeenCalledWith(
+      AUTHOR_ID, IMAGE_URL, "key.jpg", null, POST_CREATE_LIMIT, POST_WINDOW_MINUTES,
+    );
   });
 
   it("rejects a request with no image", async () => {
@@ -110,6 +117,16 @@ describe("POST /api/posts", () => {
     vi.spyOn(postRepository, "createPost").mockRejectedValue(new Error("insert failed"));
 
     expect((await invoke()).status).toBe(500);
+    expect(imageStorageService.deleteImage).toHaveBeenCalledWith("key.jpg");
+  });
+
+  it("answers 429 once the hourly post limit is spent, and keeps no orphan image", async () => {
+    vi.spyOn(postRepository, "createPost").mockResolvedValue("rate-limited");
+
+    const response = await invoke();
+
+    expect(response.status).toBe(429);
+    expect((await response.json()).error.code).toBe("TOO_MANY_REQUESTS");
     expect(imageStorageService.deleteImage).toHaveBeenCalledWith("key.jpg");
   });
 
