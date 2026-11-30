@@ -18,6 +18,7 @@ const otherId = randomUUID();
 const userIds = [viewerId, followedId, otherId];
 const createdAt = new Date("2026-11-01T12:30:00.123Z");
 let db: PrismaClient;
+let reader: PrismaClient;
 let accessToken: string;
 
 function postData(authorId: string, id = randomUUID(), timestamp = createdAt) {
@@ -46,7 +47,10 @@ async function readFeed(cursor?: string | null): Promise<FeedPage> {
 
 describe.skipIf(!databaseUrl)("API 13 against PostgreSQL", () => {
   beforeAll(async () => {
-    db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+    db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl, options: "-c timezone=UTC" }) });
+    reader = new PrismaClient({
+      adapter: new PrismaPg({ connectionString: databaseUrl, options: "-c timezone=Asia/Beirut" }),
+    });
     await db.user.createMany({
       data: userIds.map((id) => ({
         id,
@@ -63,19 +67,17 @@ describe.skipIf(!databaseUrl)("API 13 against PostgreSQL", () => {
   beforeEach(async () => {
     await db.post.deleteMany({ where: { authorId: { in: userIds } } });
     await db.follow.deleteMany({ where: { followerId: { in: userIds } } });
-    const repository = new FeedRepository(db);
+    const repository = new FeedRepository(reader);
     vi.spyOn(feedRepository, "findPage").mockImplementation(repository.findPage.bind(repository));
   });
 
   afterEach(() => vi.restoreAllMocks());
 
   afterAll(async () => {
-    if (db) {
-      try {
-        await db.user.deleteMany({ where: { id: { in: userIds } } });
-      } finally {
-        await db.$disconnect();
-      }
+    try {
+      if (db) await db.user.deleteMany({ where: { id: { in: userIds } } });
+    } finally {
+      await Promise.all([db?.$disconnect(), reader?.$disconnect()]);
     }
   });
 
@@ -98,7 +100,7 @@ describe.skipIf(!databaseUrl)("API 13 against PostgreSQL", () => {
       data: [viewerId, otherId].map((userId) => ({ userId, postId: followed.id })),
     });
 
-    const query = vi.spyOn(db, "$queryRaw");
+    const query = vi.spyOn(reader, "$queryRaw");
     const page = await readFeed();
 
     expect(query).toHaveBeenCalledTimes(1);
@@ -121,7 +123,7 @@ describe.skipIf(!databaseUrl)("API 13 against PostgreSQL", () => {
 
     const first = await readFeed();
     expect(first.posts.map(({ id }) => id)).toEqual(ids.slice(0, FEED_PAGE_SIZE));
-    expect(first.nextCursor).not.toBeNull();
+    expect(first.nextCursor).toBe(`${createdAt.toISOString()}_${ids[FEED_PAGE_SIZE - 1]}`);
 
     const newer = postData(viewerId, randomUUID(), new Date(createdAt.getTime() + 1));
     await db.post.create({ data: newer });

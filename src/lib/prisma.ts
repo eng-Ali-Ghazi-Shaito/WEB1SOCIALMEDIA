@@ -13,7 +13,12 @@ import { publishMonitoringEvent } from "@/monitoring/events";
 
 //build one client with one pool( pool=10 connections )
 function createPrismaClient() {
-  const adapter = new PrismaPg({ connectionString: env.DATABASE_URL });
+  // The Prisma pg adapter normalizes timestamps as UTC. Use UTC at the connection too
+  // so live socket timestamps, REST cursors, and read cutoffs describe the same instant.
+  const url = new URL(env.DATABASE_URL);
+  const options = url.searchParams.get("options");
+  url.searchParams.set("options", options ? `${options} -c timezone=UTC` : "-c timezone=UTC");
+  const adapter = new PrismaPg({ connectionString: url.href });
 
   //create prismaclient using the adapter.
   const client = new PrismaClient({

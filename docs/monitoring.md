@@ -27,12 +27,18 @@ $stack = Join-Path $env:LOCALAPPDATA 'WEB1Social\stack'
 
 ## What the dashboard shows
 
-| Panel | Signal |
+The HTTP panels track the six API operations below. **API performance** compares request counts, 4xx and 5xx responses, and p95 latency across them. **HTTP responses by status** breaks down exact codes such as `204`, `401`, and `429`. **Recent API requests** lists the latest calls with their duration and request ID.
+
+| API | Operation |
 | --- | --- |
-| HTTP | Request volume, 4xx and 5xx responses, disconnects, p50 and p95 latency, busiest routes, and recent failures |
-| Application | Server lifecycle events, application log levels and action codes, and Next.js request errors |
-| Database | Prisma query durations and error events |
-| Node.js | Process CPU, RSS, heap usage, and event-loop delay |
+| #12 Delete post | `DELETE /api/posts/:id` |
+| #13 Personal feed | `GET /api/feed` |
+| #14 Like or unlike post | `PUT /api/posts/:id/like` |
+| #15 Conversation list | `GET /api/conversations` |
+| #16 Message history | `GET /api/conversations/:id/messages` |
+| #17 Notifications | `GET /api/notifications` |
+
+An API appears in the table once it has traffic within the selected time range. App-wide Prisma errors and query timings, Node.js CPU, memory, and event-loop delay help diagnose slowdowns.
 
 An HTTP response includes a generated `X-Request-Id`. To look up its HTTP, application, and Prisma events, switch Discover to ES|QL and run the query below with that ID.
 
@@ -44,7 +50,7 @@ FROM logs-web1.monitoring-default
 
 The dashboard defaults to the last hour. Use `environment: "production"` in Kibana to filter to production events when sharing a stack.
 
-Indexed HTTP data contains route templates, method, status, duration, and request ID. Application logs contribute fixed action codes and levels. Prisma contributes timings and error counts. This keeps request contents, exception messages, SQL and credentials out of Elasticsearch. Next.js internal assets and the favicon are skipped. Coverage is server-side, and Socket.IO is currently a placeholder in the custom server.
+Indexed HTTP data contains route templates, method, status, duration, and request ID. Application logs contribute fixed action codes and levels. Prisma contributes timings and error counts. This keeps request contents, exception messages, SQL and credentials out of Elasticsearch. Next.js internal assets and the favicon are skipped. Coverage is server-side.
 
 ## Provision another Elastic deployment
 
