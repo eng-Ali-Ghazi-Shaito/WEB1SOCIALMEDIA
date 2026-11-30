@@ -6,6 +6,20 @@ const timeBucket = "time_bucket = BUCKET(@timestamp, 45, ?_tstart, ?_tend)";
 const count = { type: "number", decimals: 0 };
 const decimal = { type: "number", decimals: 1 };
 
+const apiOperations = [
+  ["DELETE", "/api/posts/:id", "#12 Delete post"],
+  ["GET", "/api/feed", "#13 Personal feed"],
+  ["PUT", "/api/posts/:id/like", "#14 Like or unlike post"],
+  ["GET", "/api/conversations", "#15 Conversation list"],
+  ["GET", "/api/conversations/:id/messages", "#16 Message history"],
+  ["GET", "/api/notifications", "#17 Notifications"],
+].map(([method, route, label]) => ({
+  condition: `(method == "${method}" AND route == "${route}")`,
+  label,
+}));
+const apiFilter = apiOperations.map(({ condition }) => condition).join(" OR ");
+const apiLabels = apiOperations.map(({ condition, label }) => `${condition}, "${label}"`).join(", ");
+
 function source(type, ...commands) {
   return {
     type: "esql",
@@ -15,6 +29,10 @@ function source(type, ...commands) {
       ...commands,
     ].join("\n| "),
   };
+}
+
+function apiSource(...commands) {
+  return source("http", `WHERE ${apiFilter}`, `EVAL api = CASE(${apiLabels})`, ...commands);
 }
 
 function panel(title, [x, y, w, h], config) {
@@ -56,74 +74,68 @@ function table(title, y, dataSource, rows, metrics = []) {
 
 export const dashboard = {
   title: "WEB1 Social Media Monitoring",
-  description: "HTTP traffic and latency, application events, Prisma queries, and Node.js resource usage.",
+  description: "Traffic, latency, and responses for APIs #12–#17, with app-wide Prisma and Node.js metrics.",
   time_range: { from: "now-1h", to: "now" },
   refresh_interval: { pause: false, value: 15_000 },
   panels: [
-    metric("HTTP requests", 0, source("http", "STATS requests = COUNT(*)"), "requests", count),
-    metric("HTTP 5xx rate", 12, source("http",
+    metric("API requests", 0, apiSource("STATS requests = COUNT(*)"), "requests", count),
+    metric("API 5xx rate", 12, apiSource(
       'WHERE outcome != "aborted"',
       'STATS responses = COUNT(*), errors = COUNT(*) WHERE outcome == "server_error"',
       "EVAL error_rate = CASE(responses > 0, TO_DOUBLE(errors) / responses, 0.0)",
     ), "error_rate", { type: "percent", decimals: 2 }),
-    metric("p95 HTTP latency (ms)", 24, source("http",
+    metric("p95 API latency (ms)", 24, apiSource(
       'WHERE outcome != "aborted"',
       "STATS p95 = PERCENTILE(duration_ms, 95)",
     ), "p95", decimal),
-    metric("Prisma errors", 36, source("database",
+    metric("App-wide Prisma errors", 36, source("database",
       'WHERE action == "query_error"',
       "STATS errors = COUNT(*)",
     ), "errors", count),
-    line("HTTP requests by outcome", 0, 5, source("http",
+    line("API requests by outcome", 0, 5, apiSource(
       `STATS completed = COUNT(*) WHERE outcome == "completed",
         errors_4xx = COUNT(*) WHERE outcome == "client_error",
         errors_5xx = COUNT(*) WHERE outcome == "server_error",
         aborted = COUNT(*) WHERE outcome == "aborted" BY ${timeBucket}`,
     ), [["completed", "1xx–3xx"], ["errors_4xx", "4xx"], ["errors_5xx", "5xx"], ["aborted", "Aborted"]]),
-    line("HTTP response latency (ms)", 24, 5, source("http",
+    line("API response latency (ms)", 24, 5, apiSource(
       'WHERE outcome != "aborted"',
       `STATS p50 = PERCENTILE(duration_ms, 50), p95 = PERCENTILE(duration_ms, 95) BY ${timeBucket}`,
     ), [["p50", "p50"], ["p95", "p95"]]),
-    line("Prisma query latency (ms)", 0, 16, source("database",
+    table("API performance", 16, apiSource(
+      `STATS requests = COUNT(*),
+        client_errors = COUNT(*) WHERE outcome == "client_error",
+        server_errors = COUNT(*) WHERE outcome == "server_error",
+        p95 = PERCENTILE(duration_ms, 95) WHERE outcome != "aborted" BY api`,
+      "SORT api ASC",
+    ), [["api", "API"]], [
+      ["requests", "Requests", count], ["client_errors", "4xx", count],
+      ["server_errors", "5xx", count], ["p95", "p95 (ms)", decimal],
+    ]),
+    table("Recent API requests", 29, apiSource(
+      "KEEP @timestamp, api, outcome, status_code, duration_ms, request_id",
+      "SORT @timestamp DESC",
+      "LIMIT 30",
+    ), [
+      ["@timestamp", "Time"], ["api", "API"], ["outcome", "Outcome"], ["request_id", "Request ID"],
+    ], [["status_code", "HTTP status", count], ["duration_ms", "Duration (ms)", decimal]]),
+    table("HTTP responses by status", 42, apiSource(
+      'WHERE outcome != "aborted" AND status_code IS NOT NULL',
+      "STATS responses = COUNT(*) BY api, status_code",
+      "SORT api ASC, status_code ASC",
+    ), [["api", "API"], ["status_code", "HTTP status"]], [["responses", "Responses", count]]),
+    line("Prisma query latency (ms)", 0, 55, source("database",
       'WHERE action == "query"',
       `STATS p50 = PERCENTILE(duration_ms, 50), p95 = PERCENTILE(duration_ms, 95) BY ${timeBucket}`,
     ), [["p50", "p50"], ["p95", "p95"]]),
-    line("Node.js memory (MiB)", 24, 16, source("process",
+    line("Node.js memory (MiB)", 24, 55, source("process",
       `STATS rss = MAX(rss_mib), heap = MAX(heap_used_mib) BY ${timeBucket}`,
     ), [["rss", "Peak RSS"], ["heap", "Peak heap used"]]),
-    line("Node.js CPU (%)", 0, 27, source("process",
+    line("Node.js CPU (%)", 0, 66, source("process",
       `STATS peak_cpu = MAX(cpu_percent) BY ${timeBucket}`,
     ), [["peak_cpu", "Peak process CPU"]]),
-    line("Node.js event-loop delay (ms)", 24, 27, source("process",
+    line("Node.js event-loop delay (ms)", 24, 66, source("process",
       `STATS peak_delay = MAX(event_loop_p95_ms) BY ${timeBucket}`,
     ), [["peak_delay", "Max sampled p95"]]),
-    table("Busiest routes", 38, source("http",
-      `STATS requests = COUNT(*),
-        errors = COUNT(*) WHERE outcome == "server_error",
-        p95 = PERCENTILE(duration_ms, 95) WHERE outcome != "aborted" BY method, route`,
-      "SORT requests DESC",
-      "LIMIT 15",
-    ), [["method", "Method"], ["route", "Route"]], [
-      ["requests", "Requests", count],
-      ["errors", "5xx", count],
-      ["p95", "p95 (ms)", decimal],
-    ]),
-    table("Recent failed or aborted requests", 51, source("http",
-      'WHERE outcome != "completed"',
-      "KEEP @timestamp, method, route, outcome, status_code, duration_ms, request_id",
-      "SORT @timestamp DESC",
-      "LIMIT 30",
-    ), [
-      ["@timestamp", "Time"], ["method", "Method"], ["route", "Route"],
-      ["outcome", "Outcome"], ["request_id", "Request ID"],
-    ], [["status_code", "HTTP status", count], ["duration_ms", "Duration (ms)", decimal]]),
-    table("Recent application events", 64, source("log",
-      "KEEP @timestamp, level, action, route, request_id",
-      "SORT @timestamp DESC",
-      "LIMIT 30",
-    ), [
-      ["@timestamp", "Time"], ["level", "Level"], ["action", "Event"],
-      ["route", "Route"], ["request_id", "Request ID"],
-    ]),
   ],
 };

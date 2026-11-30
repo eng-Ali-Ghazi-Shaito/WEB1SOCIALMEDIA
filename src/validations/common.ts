@@ -11,6 +11,12 @@ export const timestampCursorPartsSchema = safeString()
   .transform((value) => value.split("_"))
   .pipe(z.tuple([z.iso.datetime({ precision: 3 }), z.guid()]));
 
+export const createdAtPageQuerySchema = z.strictObject({
+  cursor: timestampCursorPartsSchema
+    .transform(([createdAt, id]) => ({ createdAt, id }))
+    .optional(),
+});
+
 export function toFieldErrors(error: z.ZodError): FieldErrors {
   const { formErrors, fieldErrors } = z.flattenError(error);
   return formErrors.length > 0 ? { ...fieldErrors, _form: formErrors } : fieldErrors;

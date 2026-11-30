@@ -12,6 +12,8 @@ export const VERIFICATION_CODE_RESEND_COOLDOWN_SECONDS = 60;
 
 export const FEED_PAGE_SIZE = 10;
 export const CONVERSATION_PAGE_SIZE = 20;
+export const MESSAGE_PAGE_SIZE = 30;
+export const NOTIFICATION_PAGE_SIZE = 20;
 
 export const JSON_BODY_MAX_BYTES = 10 * 1024;
 export const POST_LIKE_CHANGE_LIMIT = 120;

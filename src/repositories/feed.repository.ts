@@ -9,8 +9,9 @@ export class FeedRepository {
   constructor(private readonly db: Pick<PrismaClient, "$queryRaw"> = prisma) {}
 
   async findPage(viewerId: string, cursor: FeedCursor | undefined, take: number): Promise<FeedPostRow[]> {
+    // Use an explicit offset so a PostgreSQL session timezone cannot shift the cursor.
     const beforeCursor = cursor
-      ? Prisma.sql`AND (created_at, id) < (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)`
+      ? Prisma.sql`AND (created_at, id) < (${cursor.createdAt.toISOString()}::timestamptz, ${cursor.id}::uuid)`
       : Prisma.empty;
 
     try {
@@ -39,7 +40,7 @@ export class FeedRepository {
           page.id,
           page.image_url AS "imageUrl",
           page.caption,
-          page.created_at AS "createdAt",
+          page.created_at AT TIME ZONE 'UTC' AS "createdAt",
           jsonb_build_object(
             'id', author.id,
             'username', author.username,
