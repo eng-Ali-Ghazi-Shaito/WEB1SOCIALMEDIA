@@ -11,8 +11,26 @@ const brandFont = Grand_Hotel({
 });
 
 export const metadata: Metadata = {
-  title: "MACGRAM",
-  description: "Share photos and stay close to the people you follow.",
+  metadataBase: new URL("https://macgram.xyz"),
+  title: {
+    default: "Macgram | Share photos and stay connected",
+    template: "%s | Macgram",
+  },
+  description:
+    "Macgram is a social photo-sharing app to share moments, discover people, and stay close to the friends you follow.",
+  openGraph: {
+    type: "website",
+    siteName: "Macgram",
+    title: "Macgram | Share photos and stay connected",
+    description:
+      "Share moments, discover people, and stay close to the friends you follow on Macgram.",
+  },
+  twitter: {
+    card: "summary",
+    title: "Macgram | Share photos and stay connected",
+    description:
+      "Share moments, discover people, and stay close to the friends you follow on Macgram.",
+  },
 };
 
 // viewportFit "cover" is what makes env(safe-area-inset-*) return real values on
