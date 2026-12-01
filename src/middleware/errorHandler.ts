@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { unstable_rethrow } from "next/navigation";
 
 import type { RouteHandler } from "@/types/http.types";
 import { HttpException } from "@/util/exceptions/http/HttpException";
@@ -16,6 +17,8 @@ export function withErrorHandler<Req extends NextRequest, Ctx>(
     try {
       return await handler(req, context);
     } catch (error) {
+      // Next uses internal exceptions to defer cookie-dependent routes until request time.
+      unstable_rethrow(error);
       //known errors like Invalid request body/Incorrect credentials/Unverified email/Invalid or expired token.
 
       if (error instanceof HttpException) {

@@ -22,19 +22,27 @@ export class EmailService {
   }
 
   async sendVerificationCode(email: string, code: string): Promise<void> {
+    await this.sendCode(email, code, "verification");
+  }
+
+  async sendPasswordResetCode(email: string, code: string): Promise<void> {
+    await this.sendCode(email, code, "password reset");
+  }
+
+  private async sendCode(email: string, code: string, purpose: "verification" | "password reset"): Promise<void> {
     const { apiKey, from } = this.getConfiguration();
     const resend = new Resend(apiKey);
     const { error } = await resend.emails.send({
       from,
       to: [email],
-      subject: "Your verification code",
-      text: `Your verification code is ${code}. It expires in ${VERIFICATION_CODE_TTL_MINUTES} minutes.`,
-      html: `<p>Your verification code is:</p><p style="font-size:24px;font-weight:bold;letter-spacing:6px">${code}</p><p>It expires in ${VERIFICATION_CODE_TTL_MINUTES} minutes. If you did not request this, ignore this email.</p>`,
+      subject: `Your ${purpose} code`,
+      text: `Your ${purpose} code is ${code}. It expires in ${VERIFICATION_CODE_TTL_MINUTES} minutes. If you did not request this, ignore this email.`,
+      html: `<p>Your ${purpose} code is:</p><p style="font-size:24px;font-weight:bold;letter-spacing:6px">${code}</p><p>It expires in ${VERIFICATION_CODE_TTL_MINUTES} minutes. If you did not request this, ignore this email.</p>`,
     });
 
     if (error) {
       // Provider failures stay out of the HTTP response, which must not expose Resend internals.
-      throw new ServiceException("Verification email delivery failed", error);
+      throw new ServiceException("Code email delivery failed", error);
     }
   }
 }

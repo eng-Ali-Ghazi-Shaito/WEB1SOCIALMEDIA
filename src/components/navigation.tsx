@@ -5,9 +5,9 @@ import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
 import { Icon, type IconName } from "@/components/icon";
-import { CURRENT_USER } from "@/data/demo-content";
+import { useDemo } from "@/components/demo-provider";
 
-export const PROFILE_HREF = `/users/${CURRENT_USER.username}`;
+export const PROFILE_HREF = "/users";
 
 export function isActivePath(pathname: string | null, href: string) {
   return pathname === href || Boolean(pathname?.startsWith(`${href}/`));
@@ -61,15 +61,17 @@ export function NavItem({
 }
 
 export function ProfileNavItem({ active }: { active: boolean }) {
+  const { me } = useDemo();
+  const href = me ? `/users/${me.username}` : "/login";
   return (
     <Link
       aria-current={active ? "page" : undefined}
       aria-label="Profile"
       className={`nav-link${active ? " nav-link-active" : ""}`}
-      href={PROFILE_HREF}
+      href={href}
     >
       <span className="nav-icon nav-avatar">
-        <Avatar name={CURRENT_USER.fullName} size="tiny" src={CURRENT_USER.avatarUrl} />
+        <Avatar name={me?.fullName ?? ""} size="tiny" src={me?.avatarUrl ?? ""} />
       </span>
       <span className="nav-label">Profile</span>
     </Link>

@@ -83,7 +83,9 @@ export class AuthController {
   logout = async (req: AuthRequest): Promise<NextResponse> => {
     await this.auth.logout(req.userId);
     // Not NextResponse.json: a 204 response must have no body.
-    return new NextResponse(null, { status: 204 });
+    const response = new NextResponse(null, { status: 204 });
+    response.cookies.set(ACCESS_TOKEN_COOKIE, "", { ...accessTokenCookieOptions(), maxAge: 0 });
+    return response;
   };
 }
 

@@ -1,23 +1,25 @@
 import { Avatar } from "@/components/avatar";
-import { CURRENT_USER, type DemoMessage, type DemoUser } from "@/data/demo-content";
+import type { DemoMessage, DemoUser } from "@/data/demo-content";
 
 export function ChatMessages({
   contact,
   thread,
   typing,
+  currentUsername,
 }: {
   contact: DemoUser;
   thread: DemoMessage[];
   typing: boolean;
+  currentUsername: string;
 }) {
   const lastMessage = thread.at(-1);
   // PRD: "Seen" sits under the last message only, and only when that message is ours.
-  const showSeen = lastMessage?.senderUsername === CURRENT_USER.username && !typing;
+  const showSeen = lastMessage?.senderUsername === currentUsername && lastMessage.seen && !typing;
 
   return (
     <div className="chat-messages">
       {thread.map((message, index) => {
-        const own = message.senderUsername === CURRENT_USER.username;
+        const own = message.senderUsername === currentUsername;
         const endOfRun = thread[index + 1]?.senderUsername !== message.senderUsername;
         return (
           <div key={message.id}>

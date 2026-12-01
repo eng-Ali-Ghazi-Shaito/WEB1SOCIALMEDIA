@@ -3,47 +3,40 @@
 import { useState } from "react";
 import { Icon } from "@/components/icon";
 import { Modal } from "@/components/modal";
-import { PostCard } from "@/components/post-card";
-import type { DemoPost } from "@/data/demo-content";
+import { useDemo } from "@/components/demo-provider";
+import type { ProfilePost } from "@/types/user.types";
 
-export function ProfileGrid({ posts }: { posts: DemoPost[] }) {
-  const [openPostId, setOpenPostId] = useState<string | null>(null);
-  // Looked up by id, not stored as an object, so likes stay live and a delete closes the dialog.
-  const openPost = posts.find((post) => post.id === openPostId);
-
-  return (
-    <>
-      <div className="profile-grid">
-        {posts.map((post) => (
-          <button
-            aria-label={`Open post, ${post.likes} likes`}
-            className="profile-tile"
-            key={post.id}
-            onClick={() => setOpenPostId(post.id)}
-            style={{ backgroundImage: `url("${post.imageUrl}")` }}
-            type="button"
-          >
-            <span className="profile-tile-overlay">
-              <Icon filled name="heart" size={19} /> {post.likes.toLocaleString("en-US")}
-            </span>
-          </button>
-        ))}
+export function ProfileGrid({ posts, isOwner, onDeleted }: {
+  posts: ProfilePost[];
+  isOwner: boolean;
+  onDeleted: (id: string) => void;
+}) {
+  const { deletePost } = useDemo();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const post = posts.find((item) => item.id === openId);
+  const close = () => { setOpenId(null); setConfirming(false); setError(""); };
+  const remove = async () => {
+    if (!post || busy) return;
+    setBusy(true);
+    try { await deletePost(post.id); onDeleted(post.id); close(); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : "Could not delete photo."); }
+    finally { setBusy(false); }
+  };
+  return <>
+    <div className="profile-grid">
+      {posts.map((item) => <button aria-label="Open photo" className="profile-tile" key={item.id} onClick={() => setOpenId(item.id)} style={{ backgroundImage: `url("${item.imageUrl}")` }} type="button" />)}
+    </div>
+    {post && <Modal className="post-modal" label="Photo" onClose={close}>
+      <button aria-label="Close" className="icon-button post-modal-close" onClick={close} type="button"><Icon name="close" /></button>
+      <div className="post-modal-body">
+        {/* The profile endpoint supplies thumbnails, so it cannot populate a full post card. */}
+        <div role="img" aria-label="Profile photo post" className="post-image" style={{ backgroundImage: `url("${post.imageUrl}")` }} />
+        {isOwner && <button disabled={busy} className="btn btn-secondary" onClick={() => confirming ? void remove() : setConfirming(true)}>{confirming ? "Confirm delete" : "Delete photo"}</button>}
+        {error && <p className="form-message form-error">{error}</p>}
       </div>
-      {openPost && (
-        <Modal className="post-modal" label="Post" onClose={() => setOpenPostId(null)}>
-          <button
-            aria-label="Close"
-            className="icon-button post-modal-close"
-            onClick={() => setOpenPostId(null)}
-            type="button"
-          >
-            <Icon name="close" />
-          </button>
-          <div className="post-modal-body">
-            <PostCard post={openPost} />
-          </div>
-        </Modal>
-      )}
-    </>
-  );
+    </Modal>}
+  </>;
 }

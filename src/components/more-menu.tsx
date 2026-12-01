@@ -4,12 +4,15 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { AppearancePanel } from "@/components/appearance-panel";
 import { Icon } from "@/components/icon";
+import { useDemo } from "@/components/demo-provider";
 
 // The popover attribute gives click-outside and Esc dismissal without any state.
 export function MoreMenu({ placement }: { placement: "sidebar" | "top-bar" }) {
   const router = useRouter();
+  const { logout } = useDemo();
   const menuId = useId();
   const [view, setView] = useState<"main" | "appearance">("main");
+  const [error, setError] = useState("");
 
   return (
     <>
@@ -41,10 +44,10 @@ export function MoreMenu({ placement }: { placement: "sidebar" | "top-bar" }) {
               <Icon name="moon" />
               Switch appearance
             </button>
-            {/* TRADE-OFF: demo only navigates; POST /api/auth/logout replaces this once the back end exists. */}
-            <button onClick={() => router.push("/login")} type="button">
+            <button onClick={() => { void logout().then(() => router.push("/login")).catch((failure: unknown) => setError(failure instanceof Error ? failure.message : "Could not log out. Try again.")); }} type="button">
               Log out
             </button>
+            {error && <p role="alert">{error}</p>}
           </>
         )}
       </div>

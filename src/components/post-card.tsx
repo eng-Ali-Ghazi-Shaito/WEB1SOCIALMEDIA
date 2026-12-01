@@ -7,7 +7,7 @@ import { useDemo } from "@/components/demo-provider";
 import { Icon } from "@/components/icon";
 import { PostCaption } from "@/components/post-caption";
 import { PostOptions } from "@/components/post-options";
-import { CURRENT_USER, type DemoPost } from "@/data/demo-content";
+import type { DemoPost } from "@/data/demo-content";
 import { DOUBLE_TAP_MS } from "@/lib/ui-constants";
 
 function likesLabel(likes: number) {
@@ -16,18 +16,19 @@ function likesLabel(likes: number) {
 }
 
 export function PostCard({ post }: { post: DemoPost }) {
-  const { toggleLike } = useDemo();
+  const { me, toggleLike } = useDemo();
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [burst, setBurst] = useState(0);
+  const [actionError, setActionError] = useState("");
   const lastTap = useRef(0);
-  const isOwner = post.author.username === CURRENT_USER.username;
+  const isOwner = post.author.username === me?.username;
   const profileHref = `/users/${post.author.username}`;
 
   // Timed clicks instead of onDoubleClick: dblclick is unreliable on touch screens.
   function handleImageTap(event: MouseEvent) {
     if (event.timeStamp - lastTap.current < DOUBLE_TAP_MS) {
       // Double tap only ever likes; unliking stays on the heart button.
-      if (!post.liked) toggleLike(post.id);
+      if (!post.liked) void toggleLike(post.id, true).catch((error: unknown) => setActionError(error instanceof Error ? error.message : "Could not like this post."));
       setBurst((count) => count + 1);
     }
     lastTap.current = event.timeStamp;
@@ -70,7 +71,7 @@ export function PostCard({ post }: { post: DemoPost }) {
           aria-label={post.liked ? "Unlike" : "Like"}
           aria-pressed={post.liked}
           className={`icon-button like-button${post.liked ? " is-liked" : ""}`}
-          onClick={() => toggleLike(post.id)}
+          onClick={() => { setActionError(""); void toggleLike(post.id, !post.liked).catch((error: unknown) => setActionError(error instanceof Error ? error.message : "Could not update this like.")); }}
           type="button"
         >
           <Icon filled={post.liked} name="heart" />
@@ -86,6 +87,7 @@ export function PostCard({ post }: { post: DemoPost }) {
         )}
       </div>
       <p className="post-likes">{likesLabel(post.likes)}</p>
+      {actionError && <p className="form-message form-error">{actionError}</p>}
       <PostCaption caption={post.caption} profileHref={profileHref} username={post.author.username} />
       {optionsOpen && (
         <PostOptions onClose={() => setOptionsOpen(false)} post={post} profileHref={profileHref} />

@@ -8,7 +8,7 @@ import { PostCard } from "@/components/post-card";
 import { RightRail } from "@/components/right-rail";
 
 export function FeedScreen() {
-  const { notifications, posts } = useDemo();
+  const { notifications, posts, feedPage } = useDemo();
   const hasUnread = notifications.some((item) => !item.read);
 
   return (
@@ -24,10 +24,12 @@ export function FeedScreen() {
       </header>
       <div className="feed-layout">
         <section aria-label="Feed" className="feed-column">
+          {feedPage.error && <p role="alert">{feedPage.error} <button onClick={() => void feedPage.reload()}>Retry</button></p>}
+          {feedPage.loading && <p role="status">Loading posts…</p>}
           {posts.map((post) => (
             <PostCard key={post.id} post={post} />
           ))}
-          {posts.length ? (
+          {feedPage.cursor ? <button className="btn btn-secondary" disabled={feedPage.loading} onClick={feedPage.loadMore}>Load more posts</button> : posts.length ? (
             <div className="feed-end">
               <span className="feed-end-icon">
                 <Icon name="check" size={40} />
@@ -35,7 +37,7 @@ export function FeedScreen() {
               <h2>You&apos;re all caught up</h2>
               <p>You&apos;ve seen all new posts.</p>
             </div>
-          ) : (
+          ) : !feedPage.error && !feedPage.loading ? (
             <div className="empty-state">
               <h2>Find people to follow</h2>
               <p>When you follow people, their newest photos will show up here.</p>
@@ -43,7 +45,7 @@ export function FeedScreen() {
                 Find people
               </Link>
             </div>
-          )}
+          ) : null}
         </section>
         <RightRail />
       </div>

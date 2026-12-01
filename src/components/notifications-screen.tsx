@@ -5,14 +5,15 @@ import { Avatar } from "@/components/avatar";
 import { useDemo } from "@/components/demo-provider";
 import { MobileTopBar } from "@/components/mobile-top-bar";
 import { SidePanel } from "@/components/side-panel";
+import { useState } from "react";
 
 export function NotificationsScreen() {
+  const [actionError, setActionError] = useState("");
   const {
-    following,
     markAllNotificationsRead,
     markNotificationRead,
     notifications,
-    toggleFollow,
+    notificationPage,
   } = useDemo();
   const hasUnread = notifications.some((item) => !item.read);
 
@@ -20,7 +21,7 @@ export function NotificationsScreen() {
     <SidePanel
       action={
         hasUnread && (
-          <button className="text-link" onClick={markAllNotificationsRead} type="button">
+          <button className="text-link" onClick={() => { void markAllNotificationsRead().catch((error: unknown) => setActionError(error instanceof Error ? error.message : "Could not mark notifications read.")); }} type="button">
             Mark all as read
           </button>
         )
@@ -29,14 +30,15 @@ export function NotificationsScreen() {
       title="Notifications"
     >
       <div className="panel-list">
+        {actionError && <p className="form-message form-error">{actionError}</p>}
+        {notificationPage.error && <p role="alert">{notificationPage.error} <button onClick={() => void notificationPage.reload()}>Retry</button></p>}
         {notifications.map((item) => {
           const profileHref = `/users/${item.actor.username}`;
-          const isFollowing = following.has(item.actor.username);
           return (
             <article
               className="panel-row"
               key={item.id}
-              onClick={() => markNotificationRead(item.id)}
+              onClick={() => { if (item.createdAt && !item.read) void markNotificationRead(item.createdAt).catch((error: unknown) => setActionError(error instanceof Error ? error.message : "Could not mark notification read.")); }}
             >
               <Link href={profileHref}>
                 <Avatar name={item.actor.fullName} src={item.actor.avatarUrl} />
@@ -55,18 +57,13 @@ export function NotificationsScreen() {
                   style={{ backgroundImage: `url("${item.postImage}")` }}
                 />
               ) : (
-                <button
-                  className={`btn ${isFollowing ? "btn-secondary" : "btn-primary"}`}
-                  onClick={() => toggleFollow(item.actor.username)}
-                  type="button"
-                >
-                  {isFollowing ? "Following" : "Follow"}
-                </button>
+                <Link className="btn btn-secondary" href={profileHref}>View profile</Link>
               )}
             </article>
           );
         })}
-        {!notifications.length && (
+        {notificationPage.cursor && <button className="btn btn-secondary" disabled={notificationPage.loading} onClick={notificationPage.loadMore}>Load more</button>}
+        {!notifications.length && !notificationPage.error && !notificationPage.loading && (
           <div className="empty-state">
             <h2>Activity on your posts</h2>
             <p>When someone likes your photos or follows you, you&apos;ll see it here.</p>

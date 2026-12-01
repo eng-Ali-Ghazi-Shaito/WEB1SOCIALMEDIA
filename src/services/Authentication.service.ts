@@ -1,13 +1,10 @@
-import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { argon2id, hash, verify } from "argon2";
 import { errors, jwtVerify, SignJWT, type JWTPayload } from "jose";
 
 import { authConfig } from "@/config/auth.config";
 import {
-  VERIFICATION_CODE_LENGTH,
   VERIFICATION_CODE_MAX_ATTEMPTS,
   VERIFICATION_CODE_RESEND_COOLDOWN_SECONDS,
-  VERIFICATION_CODE_TTL_MINUTES,
 } from "@/config/constants";
 import { authenticationRepository, type AuthenticationRepository } from "@/repositories/authentication.repository";
 import { userRepository, type UserRepository } from "@/repositories/user.repository";
@@ -33,6 +30,7 @@ import { UniqueConstraintException } from "@/util/exceptions/repositoryException
 import { ServiceException } from "@/util/exceptions/ServiceException";
 import { logger } from "@/util/logger";
 import { emailService, type EmailService } from "@/services/email.service";
+import { authCodeService, type AuthCodeService } from "@/services/auth-code.service";
 
 // Hash of random bytes nobody knows. Its parameters must match real hashes,
 // or unknown users would still be detectable by response time.
@@ -56,6 +54,7 @@ export class AuthenticationService {
       | "consumeVerificationAndVerifyUser"
     > = authenticationRepository,
     private readonly emails: Pick<EmailService, "assertConfigured" | "sendVerificationCode"> = emailService,
+    private readonly codes: Pick<AuthCodeService, "issue" | "matches"> = authCodeService,
   ) {
     this.key = new TextEncoder().encode(secret);
   }
@@ -110,12 +109,8 @@ export class AuthenticationService {
     this.emails.assertConfigured();
     // Argon2id makes a stolen password table expensive to crack with parallel hardware.
     const passwordHash = await hash(dto.password, { type: argon2id });
-    const code = randomInt(0, 10 ** VERIFICATION_CODE_LENGTH)
-      .toString()
-      .padStart(VERIFICATION_CODE_LENGTH, "0");
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + VERIFICATION_CODE_TTL_MINUTES * 60 * 1000);
-    const codeHash = this.hashVerificationCode(dto.email, code);
+    const { code, codeHash, expiresAt } = this.codes.issue("EMAIL_VERIFY", dto.email, now);
 
     try {
       await this.authRecords.createPendingAccount(dto, passwordHash, codeHash, now, expiresAt);
@@ -134,15 +129,11 @@ export class AuthenticationService {
 
   async resendVerificationCode(dto: ResendCodeDto): Promise<SignupResult> {
     this.emails.assertConfigured();
-    const code = randomInt(0, 10 ** VERIFICATION_CODE_LENGTH)
-      .toString()
-      .padStart(VERIFICATION_CODE_LENGTH, "0");
     const now = new Date();
+    const { code, codeHash, expiresAt } = this.codes.issue("EMAIL_VERIFY", dto.email, now);
     const cooldownBefore = new Date(
       now.getTime() - VERIFICATION_CODE_RESEND_COOLDOWN_SECONDS * 1000,
     );
-    const expiresAt = new Date(now.getTime() + VERIFICATION_CODE_TTL_MINUTES * 60 * 1000);
-    const codeHash = this.hashVerificationCode(dto.email, code);
     const admitted = await this.authRecords.issueResendVerificationCode(
       dto.email,
       codeHash,
@@ -169,9 +160,7 @@ export class AuthenticationService {
       throw new BadRequestException("Invalid or expired verification code");
     }
 
-    const expected = Buffer.from(verification.codeHash, "hex");
-    const supplied = Buffer.from(this.hashVerificationCode(dto.email, dto.code), "hex");
-    if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
+    if (!this.codes.matches("EMAIL_VERIFY", dto.email, dto.code, verification.codeHash)) {
       await this.authRecords.incrementVerificationAttempt(
         verification.id,
         now,
@@ -193,12 +182,6 @@ export class AuthenticationService {
       expiresIn: this.expiresIn,
       user: { id: user.id, username: user.username, fullName: user.fullName },
     };
-  }
-
-  private hashVerificationCode(email: string, code: string): string {
-    return createHmac("sha256", authConfig.codeHmacSecret)
-      .update(`EMAIL_VERIFY:${email}:${code}`)
-      .digest("hex");
   }
 
   async logout(userId: string): Promise<void> {

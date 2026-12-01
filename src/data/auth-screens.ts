@@ -89,13 +89,14 @@ export const AUTH_SCREENS: Record<ScreenName, AuthScreenConfig> = {
     description: "Enter your email and we'll send you a code to get back into your account.",
     button: "Send reset code",
     fields: [emailField],
+    helpLink: { text: "Already have a reset code?", href: "/reset-password" },
     switchPrompt: "Remembered it?",
     switchLink: backToLogin,
   },
   reset: {
     icon: "lock",
     title: "Create a strong password",
-    description: "Enter the code from your email and choose a new password.",
+    description: "Enter your email, the 6-digit reset code, and a new password. Codes expire after 10 minutes. Wait one minute before requesting another code.",
     button: "Reset password",
     fields: [
       emailField,

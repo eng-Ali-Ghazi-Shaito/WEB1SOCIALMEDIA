@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useDemo } from "@/components/demo-provider";
 import { Modal } from "@/components/modal";
-import { CURRENT_USER, type DemoPost } from "@/data/demo-content";
+import type { DemoPost } from "@/data/demo-content";
 
 export function PostOptions({
   onClose,
@@ -15,9 +15,10 @@ export function PostOptions({
   post: DemoPost;
   profileHref: string;
 }) {
-  const { deletePost } = useDemo();
+  const { deletePost, me } = useDemo();
   const [confirming, setConfirming] = useState(false);
-  const isOwner = post.author.username === CURRENT_USER.username;
+  const [error, setError] = useState("");
+  const isOwner = post.author.username === me?.username;
 
   return (
     <Modal label="Post options" onClose={onClose}>
@@ -30,11 +31,12 @@ export function PostOptions({
             </header>
             <button
               className="modal-row modal-row-danger"
-              onClick={() => deletePost(post.id)}
+              onClick={() => { setError(""); void deletePost(post.id).catch((requestError: unknown) => setError(requestError instanceof Error ? requestError.message : "Could not delete this post.")); }}
               type="button"
             >
               Delete
             </button>
+            {error && <p className="form-message form-error">{error}</p>}
           </>
         ) : isOwner ? (
           <button

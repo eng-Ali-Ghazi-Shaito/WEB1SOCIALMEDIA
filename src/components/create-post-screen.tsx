@@ -7,7 +7,6 @@ import { Avatar } from "@/components/avatar";
 import { useDemo } from "@/components/demo-provider";
 import { FeedScreen } from "@/components/feed-screen";
 import { Icon } from "@/components/icon";
-import { CURRENT_USER } from "@/data/demo-content";
 import {
   characterCount,
   isAcceptedImage,
@@ -16,10 +15,12 @@ import {
 
 export function CreatePostScreen() {
   const router = useRouter();
-  const { createPost } = useDemo();
+  const { createPost, me } = useDemo();
   const [imageData, setImageData] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [caption, setCaption] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   function loadImage(file: File | undefined) {
     setError("");
@@ -32,6 +33,7 @@ export function CreatePostScreen() {
       );
       return;
     }
+    setImageFile(file);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") setImageData(reader.result);
@@ -46,14 +48,21 @@ export function CreatePostScreen() {
     loadImage(event.dataTransfer.files[0]);
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     if (characterCount(caption) > MAX_CAPTION_LENGTH) {
       setError("Captions can be up to 2,200 characters.");
       return;
     }
-    createPost(imageData, caption.trim());
-    router.push("/feed");
+    if (!imageFile) return;
+    setBusy(true);
+    try {
+      await createPost(imageFile, caption.trim());
+      router.push("/feed");
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : "Could not share this post.");
+    } finally { setBusy(false); }
   }
 
   return (
@@ -77,7 +86,7 @@ export function CreatePostScreen() {
               </Link>
             )}
             <h1>Create new post</h1>
-            {imageData && <button className="create-share" type="submit">Share</button>}
+            {imageData && <button className="create-share" disabled={busy} type="submit">{busy ? "Sharing…" : "Share"}</button>}
           </header>
           {imageData ? (
             <div className="create-compose">
@@ -89,8 +98,8 @@ export function CreatePostScreen() {
               />
               <div className="create-details">
                 <div className="create-author">
-                  <Avatar name={CURRENT_USER.fullName} size="tiny" src={CURRENT_USER.avatarUrl} />
-                  <strong>{CURRENT_USER.username}</strong>
+                  <Avatar name={me?.fullName ?? ""} size="tiny" src={me?.avatarUrl ?? ""} />
+                  <strong>{me?.username}</strong>
                 </div>
                 <textarea
                   aria-label="Write a caption"
