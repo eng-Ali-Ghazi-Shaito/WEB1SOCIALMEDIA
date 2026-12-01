@@ -30,7 +30,7 @@ npm run test:e2e
 
 The runner creates a randomly named database, applies the migrations, seeds test users, runs Vitest and Playwright, then drops that database. Keep ports 3483 and 3484 free. Rebuild after changing application code so the browsers exercise the current production build. To use an installed Google Chrome, set `$env:E2E_CHROME_CHANNEL = 'chrome'` and skip the Chromium download.
 
-The browser tests cover signup, email-code verification, password reset, private pages, uploading and liking photos, search, follow and live chat across two signed-in browsers. They run at desktop and phone sizes with real PostgreSQL, HTTP routes and Socket.IO. Local mail and storage fixtures supply verification codes and serve uploaded photos. Login allows 60 attempts per client IP in each 15-minute window. A live inbox and a real phone photo are the final deployment checks.
+The browser tests cover signup, email-code verification, password reset, private pages, uploading and liking photos, search, follow and live chat across two signed-in browsers. They run at desktop and phone sizes with real PostgreSQL, HTTP routes and Socket.IO. Local mail and storage fixtures supply verification codes and serve uploaded photos. Login allows five attempts per client IP in each one-hour window. A live inbox and a real phone photo are the final deployment checks.
 
 ## Repeat a signup during QA
 

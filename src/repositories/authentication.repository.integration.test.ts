@@ -19,20 +19,20 @@ describe.skipIf(!databaseUrl)("login rate limit database gate", () => {
 
   it("admits only the configured number of concurrent requests and resets the next window", async () => {
     const now = new Date();
-    const windowStartedBefore = new Date(now.getTime() - 15 * 60_000);
+    const windowStartedBefore = new Date(now.getTime() - 60 * 60_000);
     const attempts = await Promise.all(
-      Array.from({ length: 65 }, () => repository.admitLoginAttempt(ipHash, now, windowStartedBefore, 60)),
+      Array.from({ length: 7 }, () => repository.admitLoginAttempt(ipHash, now, windowStartedBefore, 5)),
     );
 
-    expect(attempts.filter(Boolean)).toHaveLength(60);
-    expect(await db.loginRateLimit.findUnique({ where: { ipHash } })).toMatchObject({ attemptCount: 60 });
+    expect(attempts.filter(Boolean)).toHaveLength(5);
+    expect(await db.loginRateLimit.findUnique({ where: { ipHash } })).toMatchObject({ attemptCount: 5 });
 
-    const nextWindow = new Date(now.getTime() + 16 * 60_000);
+    const nextWindow = new Date(now.getTime() + 61 * 60_000);
     expect(await repository.admitLoginAttempt(
       ipHash,
       nextWindow,
-      new Date(nextWindow.getTime() - 15 * 60_000),
-      60,
+      new Date(nextWindow.getTime() - 60 * 60_000),
+      5,
     )).toBe(true);
     expect(await db.loginRateLimit.findUnique({ where: { ipHash } })).toMatchObject({ attemptCount: 1 });
   });
