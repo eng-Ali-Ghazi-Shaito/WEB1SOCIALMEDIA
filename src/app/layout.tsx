@@ -13,7 +13,7 @@ const brandFont = Grand_Hotel({
 export const metadata: Metadata = {
   metadataBase: new URL("https://macgram.xyz"),
   title: {
-    default: "Macgram | Share photos and stay connected",
+    default: "Macgram — Share Photos and Connect with Friends",
     template: "%s | Macgram",
   },
   description:
