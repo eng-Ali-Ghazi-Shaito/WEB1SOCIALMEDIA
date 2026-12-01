@@ -48,6 +48,22 @@ npm run db:reset-test-user -- "you@example.com" delete "ID-FROM-PREVIEW"
 
 This permanently removes the account. Database cascades also remove its posts, likes, follows, notifications, verification codes, sessions, and conversations including the other participant's messages. Photo objects remain in storage. Sign out of the old account before repeating signup. For mock users in a disposable development database, the existing seed is `npx prisma db seed --config prisma7.config.ts`; it sets known passwords.
 
+## Empty the Railway app database
+
+Preview the configured Railway database and current app-data counts first:
+
+```powershell
+npm run db:reset-app-data
+```
+
+To clear all user accounts and their related app records, while preserving the schema and migration history:
+
+```powershell
+npm run db:reset-app-data -- --confirm-empty-app-data
+```
+
+This reset is restricted to the Railway public database named `railway`. It removes uploaded-image references from the database, but leaves image files in Supabase storage.
+
 ## Application monitoring
 
 See [WEB1 Social Media Monitoring](docs/monitoring.md) for the Kibana dashboard, local access, and setup on another Elastic deployment.

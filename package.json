@@ -12,6 +12,7 @@
     "monitoring:setup": "node monitoring/setup.mjs",
     "db:migrate": "prisma migrate dev",
     "db:reset-test-user": "tsx scripts/reset-test-user.ts",
+    "db:reset-app-data": "tsx scripts/reset-app-data.ts",
     "db:studio": "prisma studio"
   },
   "dependencies": {
