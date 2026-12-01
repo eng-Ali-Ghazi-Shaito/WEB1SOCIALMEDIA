@@ -9,11 +9,9 @@ import { Icon } from "@/components/icon";
 import { AUTH_SCREENS, type ScreenName } from "@/data/auth-screens";
 import { isValidDemoUsername, isValidPasswordLength } from "@/lib/demo-validation";
 import { apiRequest } from "@/lib/api-client";
-import { useDemo } from "@/components/demo-provider";
 
 export function AuthScreen({ screen }: { screen: ScreenName }) {
   const router = useRouter();
-  const { refresh } = useDemo();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -42,15 +40,13 @@ export function AuthScreen({ screen }: { screen: ScreenName }) {
     try {
       if (screen === "login") {
         await apiRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ identifier: form.get("identifier"), password }) });
-        await refresh();
-        router.push("/feed");
+        window.location.replace("/feed");
       } else if (screen === "signup") {
         await apiRequest("/api/auth/signup", { method: "POST", body: JSON.stringify({ email, fullName: form.get("fullName"), username, password }) });
         router.push("/verify-email");
       } else if (screen === "verify") {
         await apiRequest("/api/auth/verify-email", { method: "POST", body: JSON.stringify({ email, code: form.get("code") }) });
-        await refresh();
-        router.push("/feed");
+        window.location.replace("/feed");
       } else if (screen === "forgot") {
         const result = await apiRequest<{ message: string }>("/api/auth/forgot-password", {
           method: "POST", body: JSON.stringify({ email }),
@@ -62,7 +58,6 @@ export function AuthScreen({ screen }: { screen: ScreenName }) {
         });
         setResetComplete(true);
         setNotice(result.message);
-        await refresh();
       }
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Request failed. Please try again.");

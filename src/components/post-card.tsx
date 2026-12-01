@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRef, useState, type MouseEvent } from "react";
 import { Avatar } from "@/components/avatar";
 import { useDemo } from "@/components/demo-provider";
@@ -15,7 +16,7 @@ function likesLabel(likes: number) {
   return `${likes.toLocaleString("en-US")} ${likes === 1 ? "like" : "likes"}`;
 }
 
-export function PostCard({ post }: { post: DemoPost }) {
+export function PostCard({ post, first }: { post: DemoPost; first: boolean }) {
   const { me, toggleLike } = useDemo();
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [burst, setBurst] = useState(0);
@@ -54,12 +55,11 @@ export function PostCard({ post }: { post: DemoPost }) {
         </button>
       </header>
       <div
-        aria-label={`Photo shared by ${post.author.fullName}`}
         className="post-image"
         onClick={handleImageTap}
-        role="img"
-        style={{ backgroundImage: `url("${post.imageUrl}")` }}
       >
+        <Image alt={`Photo shared by ${post.author.fullName}`} src={post.imageUrl}
+          fill unoptimized loading={first ? "eager" : "lazy"} style={{ objectFit: "cover" }} />
         {burst > 0 && (
           <span className="like-burst" key={burst}>
             <Icon filled name="heart" size={96} />

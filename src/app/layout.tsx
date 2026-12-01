@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Grand_Hotel } from "next/font/google";
-import { DemoProvider } from "@/components/demo-provider";
 import { ThemeSync } from "@/components/theme-sync";
 import { DEFAULT_THEME, THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
@@ -34,9 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body>
         <ThemeSync />
-        <DemoProvider>
-          <div className="app-root">{children}</div>
-        </DemoProvider>
+        <div className="app-root">{children}</div>
       </body>
     </html>
   );

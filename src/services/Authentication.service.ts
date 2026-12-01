@@ -1,8 +1,12 @@
+import { createHmac } from "node:crypto";
 import { argon2id, hash, verify } from "argon2";
 import { errors, jwtVerify, SignJWT, type JWTPayload } from "jose";
 
 import { authConfig } from "@/config/auth.config";
 import {
+  LOGIN_ATTEMPT_LIMIT,
+  LOGIN_RATE_LIMIT_CLEANUP_INTERVAL_MINUTES,
+  LOGIN_ATTEMPT_WINDOW_MINUTES,
   VERIFICATION_CODE_MAX_ATTEMPTS,
   VERIFICATION_CODE_RESEND_COOLDOWN_SECONDS,
 } from "@/config/constants";
@@ -28,6 +32,7 @@ import { ConflictException } from "@/util/exceptions/http/ConflictException";
 import { ForbiddenException } from "@/util/exceptions/http/ForbiddenException";
 import { UniqueConstraintException } from "@/util/exceptions/repositoryExceptions";
 import { ServiceException } from "@/util/exceptions/ServiceException";
+import { TooManyRequestsException } from "@/util/exceptions/http/TooManyRequestsException";
 import { logger } from "@/util/logger";
 import { emailService, type EmailService } from "@/services/email.service";
 import { authCodeService, type AuthCodeService } from "@/services/auth-code.service";
@@ -39,6 +44,7 @@ const DUMMY_PASSWORD_HASH =
 
 export class AuthenticationService {
   private readonly key: Uint8Array;
+  private lastLoginLimitCleanupAt = 0;
 
   constructor(
     secret = authConfig.jwtSecret,
@@ -52,6 +58,8 @@ export class AuthenticationService {
       | "findLatestVerification"
       | "incrementVerificationAttempt"
       | "consumeVerificationAndVerifyUser"
+      | "admitLoginAttempt"
+      | "deleteExpiredLoginRateLimits"
     > = authenticationRepository,
     private readonly emails: Pick<EmailService, "assertConfigured" | "sendVerificationCode"> = emailService,
     private readonly codes: Pick<AuthCodeService, "issue" | "matches"> = authCodeService,
@@ -79,7 +87,22 @@ export class AuthenticationService {
   }
   //data transfer object
   //loginDTO is the infer of the zod validation of identifier and password. 
-  async login(dto: LoginDto): Promise<LoginResult> {
+  async login(dto: LoginDto, clientIp = "unknown"): Promise<LoginResult> {
+    const now = new Date();
+    const windowStartedBefore = new Date(now.getTime() - LOGIN_ATTEMPT_WINDOW_MINUTES * 60_000);
+    if (now.getTime() - this.lastLoginLimitCleanupAt >= LOGIN_RATE_LIMIT_CLEANUP_INTERVAL_MINUTES * 60_000) {
+      this.lastLoginLimitCleanupAt = now.getTime();
+      await this.authRecords.deleteExpiredLoginRateLimits(windowStartedBefore);
+    }
+    const ipHash = createHmac("sha256", authConfig.codeHmacSecret).update(clientIp).digest("hex");
+    const admitted = await this.authRecords.admitLoginAttempt(
+      ipHash,
+      now,
+      windowStartedBefore,
+      LOGIN_ATTEMPT_LIMIT,
+    );
+    if (!admitted) throw new TooManyRequestsException();
+
     const user = await this.users.findByIdentifier(dto.identifier);
     // Unknown users run the same Argon2 check, so timing does not reveal who has an account.
     const passwordMatches = await verify(user?.passwordHash ?? DUMMY_PASSWORD_HASH, dto.password);

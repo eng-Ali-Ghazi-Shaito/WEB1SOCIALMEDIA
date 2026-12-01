@@ -7,6 +7,7 @@ export default defineConfig({
     alias: { "@": path.resolve(import.meta.dirname, "src") },
   },
   test: {
+    include: ["src/**/*.test.ts"],
     // Set before .env loads, and dotenv never overwrites: tests cannot reach Railway.
     env: {
       DATABASE_URL: "postgresql://test:test@127.0.0.1:5432/test",

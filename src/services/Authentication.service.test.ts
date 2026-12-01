@@ -3,12 +3,14 @@ import { SignJWT } from "jose";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UserCredentials } from "@/repositories/user.repository";
+import { authenticationRepository } from "@/repositories/authentication.repository";
 import {
   InvalidCredentialsException,
   InvalidTokenException,
   TokenExpiredException,
 } from "@/util/exceptions/http/AuthenticationException";
 import { ForbiddenException } from "@/util/exceptions/http/ForbiddenException";
+import { TooManyRequestsException } from "@/util/exceptions/http/TooManyRequestsException";
 import { AuthenticationService } from "./Authentication.service";
 
 vi.mock("argon2", { spy: true });
@@ -49,6 +51,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.mocked(verify).mockClear();
+  vi.spyOn(authenticationRepository, "admitLoginAttempt").mockResolvedValue(true);
+  vi.spyOn(authenticationRepository, "deleteExpiredLoginRateLimits").mockResolvedValue();
 });
 
 describe("tokens", () => {
@@ -85,27 +89,34 @@ describe("tokens", () => {
 
 describe("login", () => {
   it("rejects an unknown user and still runs the Argon2 check", async () => {
-    const attempt = createService(null).login(dto);
+    const attempt = createService(null).login(dto, "203.0.113.1");
     await expect(attempt).rejects.toBeInstanceOf(InvalidCredentialsException);
     await expect(attempt).rejects.toThrow(CREDENTIALS_MESSAGE);
     expect(verify).toHaveBeenCalledOnce();
   });
 
   it("rejects a wrong password with the same message", async () => {
-    const attempt = createService(createUser()).login({ ...dto, password: "wrong" });
+    const attempt = createService(createUser()).login({ ...dto, password: "wrong" }, "203.0.113.1");
     await expect(attempt).rejects.toBeInstanceOf(InvalidCredentialsException);
     await expect(attempt).rejects.toThrow(CREDENTIALS_MESSAGE);
   });
 
+  it("rejects requests after the shared IP quota is exhausted", async () => {
+    vi.spyOn(authenticationRepository, "admitLoginAttempt").mockResolvedValue(false);
+    await expect(createService(createUser()).login(dto, "203.0.113.1"))
+      .rejects.toBeInstanceOf(TooManyRequestsException);
+    expect(verify).not.toHaveBeenCalled();
+  });
+
   it("rejects an unverified user", async () => {
-    const attempt = createService(createUser(null)).login(dto);
+    const attempt = createService(createUser(null)).login(dto, "203.0.113.1");
     await expect(attempt).rejects.toBeInstanceOf(ForbiddenException);
     await expect(attempt).rejects.toMatchObject({ code: "EMAIL_NOT_VERIFIED" });
   });
 
   it("returns a token and a user without passwordHash or email", async () => {
     const service = createService(createUser());
-    const result = await service.login(dto);
+    const result = await service.login(dto, "203.0.113.1");
     expect(result.user).toEqual({ id: "user-1", username: "ali_test", fullName: "Ali Test" });
     expect(result.expiresIn).toBe("1h");
     expect(JSON.stringify(result)).not.toContain("ali@test.com");

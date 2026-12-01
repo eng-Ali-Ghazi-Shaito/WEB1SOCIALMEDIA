@@ -11,36 +11,39 @@ import { SEARCH_DEBOUNCE_MS } from "@/lib/ui-constants";
 
 export function SearchScreen() {
   const [query, setQuery] = useState("");
-  const [users, setUsers] = useState<UserSearchResult[]>([]);
-  const [error, setError] = useState("");
+  const [result, setResult] = useState<{ query: string; users: UserSearchResult[]; error: string } | null>(null);
+  const normalized = query.trim();
+  const current = result?.query === normalized ? result : null;
   useEffect(() => {
-    const normalized = query.trim();
     if (!normalized) return;
-    let active = true;
+    const controller = new AbortController();
     const timer = setTimeout(() => {
-      void apiRequest<{ users: UserSearchResult[] }>(`/api/users?q=${encodeURIComponent(normalized)}`)
-        .then(({ users: result }) => { if (active) { setUsers(result); setError(""); } })
-        .catch((requestError: unknown) => { if (active) setError(requestError instanceof Error ? requestError.message : "Search failed."); });
+      void apiRequest<{ users: UserSearchResult[] }>(`/api/users?q=${encodeURIComponent(normalized)}`, { signal: controller.signal })
+        .then(({ users }) => { if (!controller.signal.aborted) setResult({ query: normalized, users, error: "" }); })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) setResult({ query: normalized, users: [], error: error instanceof Error ? error.message : "Search failed." });
+        });
     }, SEARCH_DEBOUNCE_MS);
-    return () => { active = false; clearTimeout(timer); };
-  }, [query]);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [normalized]);
 
   return <SidePanel title="Search">
     <div className="search-box">
       <label className="search-field">
         <Icon name="search" size={16} />
-        <input aria-label="Search" maxLength={30} onChange={(event) => { setQuery(event.target.value); if (!event.target.value.trim()) setUsers([]); }} placeholder="Search" value={query} />
-        {query && <button aria-label="Clear search" className="search-clear" onClick={() => { setQuery(""); setUsers([]); setError(""); }} type="button"><Icon name="close" size={10} /></button>}
+        <input aria-label="Search" maxLength={30} onChange={(event) => setQuery(event.target.value)} placeholder="Search" value={query} />
+        {query && <button aria-label="Clear search" className="search-clear" onClick={() => setQuery("")} type="button"><Icon name="close" size={10} /></button>}
       </label>
     </div>
     <div className="panel-list">
       {!query.trim() && <h2 className="panel-label">Search for people</h2>}
-      {users.map((user) => <Link className="panel-row" href={`/users/${user.username}`} key={user.id}>
+      {normalized && !current && <p className="panel-empty" role="status">Searching…</p>}
+      {current?.users.map((user) => <Link className="panel-row" href={`/users/${user.username}`} key={user.id}>
         <Avatar name={user.fullName} src={user.avatarUrl ?? ""} />
         <span className="panel-row-copy"><strong>{user.username}</strong><span>{user.fullName}</span></span>
       </Link>)}
-      {query.trim() && !users.length && !error && <p className="panel-empty">No results found.</p>}
-      {error && <p className="form-message form-error">{error}</p>}
+      {current && !current.users.length && !current.error && <p className="panel-empty">No results found.</p>}
+      {current?.error && <p className="form-message form-error" role="alert">{current.error}</p>}
     </div>
   </SidePanel>;
 }

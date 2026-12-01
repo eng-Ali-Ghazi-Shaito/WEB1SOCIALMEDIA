@@ -20,7 +20,7 @@ function requestWith(token?: string, extraHeaders: Record<string, string> = {}) 
 }
 
 function createRoute() {
-  const handler = vi.fn(async (req: AuthRequest, _context: typeof context) =>
+  const handler = vi.fn<(req: AuthRequest, routeContext: typeof context) => Promise<NextResponse>>(async (req) =>
     NextResponse.json({ userId: req.userId }),
   );
   return { handler, route: withErrorHandler(authenticate(handler)) };

@@ -26,8 +26,8 @@ export function FeedScreen() {
         <section aria-label="Feed" className="feed-column">
           {feedPage.error && <p role="alert">{feedPage.error} <button onClick={() => void feedPage.reload()}>Retry</button></p>}
           {feedPage.loading && <p role="status">Loading posts…</p>}
-          {posts.map((post) => (
-            <PostCard key={post.id} post={post} />
+          {posts.map((post, index) => (
+            <PostCard key={post.id} post={post} first={index === 0} />
           ))}
           {feedPage.cursor ? <button className="btn btn-secondary" disabled={feedPage.loading} onClick={feedPage.loadMore}>Load more posts</button> : posts.length ? (
             <div className="feed-end">

@@ -90,6 +90,14 @@ model Session {
   @@map("sessions")
 }
 
+model LoginRateLimit {
+  ipHash           String   @id @map("ip_hash") @db.Char(64)
+  attemptCount     Int      @default(0) @map("attempt_count")
+  windowStartedAt  DateTime @default(now()) @map("window_started_at") @db.Timestamptz(3)
+
+  @@map("login_rate_limits")
+}
+
 model Follow {
   followerId  String   @map("follower_id") @db.Uuid
   followingId String   @map("following_id") @db.Uuid

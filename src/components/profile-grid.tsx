@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { Icon } from "@/components/icon";
 import { Modal } from "@/components/modal";
 import { useDemo } from "@/components/demo-provider";
@@ -27,7 +28,11 @@ export function ProfileGrid({ posts, isOwner, onDeleted }: {
   };
   return <>
     <div className="profile-grid">
-      {posts.map((item) => <button aria-label="Open photo" className="profile-tile" key={item.id} onClick={() => setOpenId(item.id)} style={{ backgroundImage: `url("${item.imageUrl}")` }} type="button" />)}
+      {posts.map((item, index) => (
+        <button aria-label={`Open photo ${index + 1}`} className="profile-tile" key={item.id} onClick={() => setOpenId(item.id)} type="button">
+          <Image alt="" src={item.imageUrl} fill unoptimized loading="lazy" style={{ objectFit: "cover" }} />
+        </button>
+      ))}
     </div>
     {post && <Modal className="post-modal" label="Photo" onClose={close}>
       <button aria-label="Close" className="icon-button post-modal-close" onClick={close} type="button"><Icon name="close" /></button>

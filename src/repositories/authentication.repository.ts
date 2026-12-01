@@ -34,6 +34,37 @@ export type SignupUser = Prisma.UserGetPayload<{ select: typeof signupUserSelect
 export class AuthenticationRepository {
   constructor(private readonly db: PrismaClient = prisma) {}
 
+  async deleteExpiredLoginRateLimits(cutoff: Date): Promise<void> {
+    try {
+      await this.db.loginRateLimit.deleteMany({ where: { windowStartedAt: { lt: cutoff } } });
+    } catch (error) {
+      throw toRepositoryError(error);
+    }
+  }
+
+  async admitLoginAttempt(ipHash: string, now: Date, windowStartedBefore: Date, limit: number): Promise<boolean> {
+    try {
+      const changed = await this.db.$executeRaw`
+        INSERT INTO login_rate_limits AS quota (ip_hash, attempt_count, window_started_at)
+        VALUES (${ipHash}, 1, ${now})
+        ON CONFLICT (ip_hash) DO UPDATE
+        SET attempt_count = CASE
+              WHEN quota.window_started_at <= ${windowStartedBefore} THEN 1
+              ELSE quota.attempt_count + 1
+            END,
+            window_started_at = CASE
+              WHEN quota.window_started_at <= ${windowStartedBefore} THEN ${now}
+              ELSE quota.window_started_at
+            END
+        WHERE quota.window_started_at <= ${windowStartedBefore}
+          OR quota.attempt_count < ${limit}
+      `;
+      return changed === 1;
+    } catch (error) {
+      throw toRepositoryError(error);
+    }
+  }
+
   async findSignupConflicts(
     email: string,
     username: string,

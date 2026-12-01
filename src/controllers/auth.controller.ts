@@ -73,7 +73,8 @@ export class AuthController {
       throw new BadRequestException("Invalid request body", toFieldErrors(parsed.error));
     }
     //user is object including id , username , full name.
-    const { accessToken, expiresIn, user } = await this.auth.login(parsed.data);
+    const clientIp = req.headers.get("x-real-ip")?.trim() || "unknown";
+    const { accessToken, expiresIn, user } = await this.auth.login(parsed.data, clientIp);
     const response = NextResponse.json({ user, expiresIn }, { status: 200 });
     //function takes three parameters name of cookie , access token generated from service layer , rules for cookie such as httponly....
     response.cookies.set(ACCESS_TOKEN_COOKIE, accessToken, accessTokenCookieOptions());
